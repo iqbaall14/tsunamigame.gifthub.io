@@ -1,0 +1,3239 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>TSUNAMI - Game Edukasi Kesiapsiagaan Bencana</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        :root {
+            --primary: #0284c7;
+            --danger: #ef4444;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --dark: #0f172a;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #38bdf8;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            color: #f8fafc;
+        }
+
+        #game-wrapper {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: linear-gradient(180deg, #0ea5e9 0%, #7dd3fc 60%, #fde68a 100%);
+        }
+
+        #gameCanvas, #fallbackCanvas {
+            position: absolute;
+            inset: 0;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* UI Overlays */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 30;
+            padding: 20px;
+            text-align: center;
+            transition: opacity 0.25s ease;
+        }
+
+        #menu-screen {
+            background: radial-gradient(circle at center, rgba(15, 23, 42, 0.12) 0%, rgba(15, 23, 42, 0.45) 100%);
+        }
+
+        .lobby-history-btn {
+            position: absolute;
+            top: 18px;
+            right: 18px;
+            z-index: 35;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            color: #ffffff;
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            border-radius: 14px;
+            padding: 10px 14px;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+            transition: transform 0.1s ease, filter 0.15s ease;
+        }
+        .lobby-history-btn:hover { filter: brightness(1.1); }
+        .lobby-history-btn:active { transform: translateY(2px); }
+
+        .menu-card {
+            background: rgba(15, 23, 42, 0.62);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 28px;
+            padding: 32px 26px;
+            max-width: 440px;
+            width: 100%;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.42);
+        }
+
+        .game-title {
+            font-family: 'Fredoka', sans-serif;
+            font-size: clamp(2.8rem, 8.5vw, 4.2rem);
+            font-weight: 700;
+            line-height: 1;
+            letter-spacing: 3px;
+            color: #ffffff;
+            text-shadow: 0 6px 0 #0369a1, 0 12px 26px rgba(0, 0, 0, 0.45);
+            margin-bottom: 10px;
+        }
+
+        .game-subtitle {
+            font-size: clamp(0.76rem, 2.2vw, 0.92rem);
+            font-weight: 800;
+            color: #fde047;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 26px;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+        }
+
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .btn {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.08rem;
+            font-weight: 600;
+            padding: 14px 22px;
+            border: none;
+            border-radius: 16px;
+            cursor: pointer;
+            color: #ffffff;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: transform 0.1s ease, filter 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.28), 0 10px 18px rgba(0, 0, 0, 0.22);
+        }
+
+        .btn:hover { filter: brightness(1.06); }
+        .btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.28);
+        }
+
+        .btn-primary {
+            background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+            box-shadow: 0 5px 0 #15803d, 0 10px 22px rgba(22, 163, 74, 0.4);
+        }
+        .btn-secondary {
+            background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+            box-shadow: 0 5px 0 #0369a1;
+        }
+        .btn-warning {
+            background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+            box-shadow: 0 5px 0 #b45309;
+        }
+        .btn-danger {
+            background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+            box-shadow: 0 5px 0 #b91c1c;
+        }
+
+        /* Player Profile Form */
+        .form-group {
+            margin-bottom: 14px;
+            text-align: left;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 800;
+            color: #0f172a;
+            margin-bottom: 6px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 2px solid #cbd5e1;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #0f172a;
+            background: #ffffff;
+            outline: none;
+            transition: border-color 0.15s ease;
+            -webkit-user-select: text;
+            user-select: text;
+            touch-action: manipulation;
+        }
+
+        .form-input:focus {
+            border-color: #0284c7;
+        }
+
+        .option-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .option-grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        .option-card {
+            padding: 10px 8px;
+            border-radius: 12px;
+            border: 2px solid #cbd5e1;
+            background: #f1f5f9;
+            color: #334155;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 0.88rem;
+            font-weight: 600;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+        }
+
+        .option-card .opt-icon {
+            font-size: 1.25rem;
+        }
+
+        .option-card.selected {
+            border-color: #0284c7;
+            background: #e0f2fe;
+            color: #0369a1;
+            box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.25);
+        }
+
+        .form-error {
+            background: #fee2e2;
+            border: 1px solid #f87171;
+            color: #b91c1c;
+            font-size: 0.82rem;
+            font-weight: 700;
+            padding: 8px 12px;
+            border-radius: 10px;
+            margin-bottom: 12px;
+            text-align: center;
+        }
+
+        .profile-summary-pill {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 12px;
+            padding: 8px 12px;
+            font-size: 0.84rem;
+            color: #f1f5f9;
+            margin-bottom: 12px;
+            font-weight: 600;
+        }
+
+        /* Player History Button & List */
+        .modal-header-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .modal-header-row h2 {
+            margin-bottom: 0;
+            text-align: left;
+            font-size: 1.35rem;
+        }
+
+        .btn-history-small {
+            background: linear-gradient(180deg, #0ea5e9 0%, #0284c7 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            padding: 8px 12px;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 3px 0 #0369a1;
+            white-space: nowrap;
+            transition: transform 0.1s ease;
+        }
+
+        .btn-history-small:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #0369a1;
+        }
+
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 50vh;
+            overflow-y: auto;
+            margin-bottom: 14px;
+            padding-right: 4px;
+        }
+
+        .history-item {
+            background: #ffffff;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 10px 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .history-item-left {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .history-name {
+            font-weight: 800;
+            font-size: 0.94rem;
+            color: #0f172a;
+        }
+
+        .history-meta {
+            font-size: 0.78rem;
+            color: #64748b;
+            font-weight: 600;
+        }
+
+        .history-score {
+            text-align: right;
+            font-family: 'Fredoka', sans-serif;
+            color: #0284c7;
+            font-size: 0.95rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .history-feedback {
+            margin-top: 6px;
+            padding: 6px 8px;
+            background: #f1f5f9;
+            border-left: 3px solid #0284c7;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            color: #334155;
+            font-weight: 600;
+            line-height: 1.4;
+        }
+
+        .feedback-box {
+            text-align: left;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-radius: 14px;
+            padding: 12px;
+            margin: 12px 0;
+        }
+
+        .feedback-label {
+            display: block;
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #fde047;
+            margin-bottom: 6px;
+            line-height: 1.4;
+        }
+
+        .feedback-input {
+            width: 100%;
+            min-height: 62px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            border: 2px solid #cbd5e1;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 0.86rem;
+            color: #0f172a;
+            background: #ffffff;
+            resize: vertical;
+            outline: none;
+            -webkit-user-select: text;
+            user-select: text;
+            touch-action: manipulation;
+        }
+
+        .feedback-input:focus {
+            border-color: #38bdf8;
+        }
+
+        .feedback-error {
+            color: #fecaca;
+            font-size: 0.78rem;
+            font-weight: 700;
+            margin-top: 6px;
+        }
+
+        .history-empty {
+            text-align: center;
+            padding: 20px 10px;
+            color: #64748b;
+            font-size: 0.88rem;
+            font-weight: 600;
+        }
+
+        /* Modal */
+        .modal-backdrop {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(6px);
+        }
+
+        .modal-box {
+            background: #f8fafc;
+            color: #0f172a;
+            border-radius: 24px;
+            padding: 24px;
+            max-width: 540px;
+            width: 100%;
+            max-height: 88vh;
+            overflow-y: auto;
+            text-align: left;
+            border: 4px solid #0284c7;
+            box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+            touch-action: pan-y;
+        }
+
+        .modal-box h2 {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.5rem;
+            color: #0369a1;
+            margin-bottom: 12px;
+            text-align: center;
+        }
+
+        .modal-box p, .modal-box li {
+            font-size: 0.9rem;
+            line-height: 1.55;
+            margin-bottom: 8px;
+            color: #334155;
+        }
+
+        .modal-box ul {
+            padding-left: 18px;
+            margin-bottom: 12px;
+        }
+
+        .disclaimer-box {
+            background: #fef3c7;
+            border-left: 4px solid #f59e0b;
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 0.84rem;
+            color: #92400e;
+            margin: 12px 0;
+            font-weight: 600;
+        }
+
+        /* HUD */
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 20;
+            padding: 10px 14px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            pointer-events: none;
+        }
+
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .hud-pill {
+            background: rgba(15, 23, 42, 0.82);
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-weight: 800;
+            font-size: clamp(0.75rem, 2.2vw, 0.92rem);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .hearts {
+            font-size: 1.05rem;
+            letter-spacing: 2px;
+        }
+
+        .mute-btn {
+            pointer-events: auto;
+            background: rgba(15, 23, 42, 0.84);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            color: #fff;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.05rem;
+            cursor: pointer;
+        }
+
+        /* Warning Banner */
+        #warning-banner {
+            position: absolute;
+            top: 60px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 21;
+            background: linear-gradient(90deg, #b91c1c, #ef4444, #b91c1c);
+            color: #ffffff;
+            border: 2px solid #fef08a;
+            border-radius: 14px;
+            padding: 8px 18px;
+            font-family: 'Fredoka', sans-serif;
+            font-size: clamp(0.76rem, 2.3vw, 1rem);
+            font-weight: 600;
+            text-align: center;
+            max-width: 92vw;
+            box-shadow: 0 8px 24px rgba(220, 38, 38, 0.55);
+            animation: blinkBanner 0.65s infinite alternate;
+            pointer-events: none;
+        }
+
+        @keyframes blinkBanner {
+            0% { opacity: 1; transform: translateX(-50%) scale(1); }
+            100% { opacity: 0.8; transform: translateX(-50%) scale(1.03); }
+        }
+
+        #safe-indicator {
+            position: absolute;
+            top: 112px;
+            right: 14px;
+            z-index: 19;
+            background: rgba(2, 132, 199, 0.92);
+            color: #fff;
+            padding: 6px 12px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 800;
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            pointer-events: none;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        #render-badge {
+            position: absolute;
+            bottom: 8px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 18;
+            background: rgba(15, 23, 42, 0.55);
+            color: #e2e8f0;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            pointer-events: none;
+        }
+
+        /* Mobile Touch Controls */
+        #controls {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 25;
+            padding: 18px clamp(36px, 9vw, 64px) 28px clamp(36px, 9vw, 64px);
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            pointer-events: none;
+        }
+
+        #joystick-zone {
+            width: 124px;
+            height: 124px;
+            border-radius: 50%;
+            background: rgba(15, 23, 42, 0.42);
+            border: 3px solid rgba(255, 255, 255, 0.5);
+            position: relative;
+            pointer-events: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(4px);
+            box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.35), 0 6px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .joy-arrow {
+            position: absolute;
+            color: rgba(255, 255, 255, 0.72);
+            font-size: 0.95rem;
+            font-weight: 900;
+            pointer-events: none;
+        }
+        .joy-arrow.left { left: 10px; }
+        .joy-arrow.right { right: 10px; }
+
+        #joystick-knob {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #f8fafc, #94a3b8);
+            border: 3px solid #ffffff;
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+            position: absolute;
+            transform: translate(0px, 0px);
+            pointer-events: none;
+        }
+
+        #jump-btn {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            background: linear-gradient(180deg, #f97316 0%, #ea580c 100%);
+            border: 4px solid #ffedd5;
+            color: #ffffff;
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.2rem;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            pointer-events: auto;
+            cursor: pointer;
+            box-shadow: 0 8px 0 #9a3412, 0 12px 24px rgba(0, 0, 0, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.08s ease;
+        }
+
+        #jump-btn.active, #jump-btn:active {
+            transform: translateY(6px);
+            box-shadow: 0 2px 0 #9a3412;
+        }
+
+        /* Status Cards */
+        .status-card {
+            background: rgba(15, 23, 42, 0.9);
+            border: 4px solid #38bdf8;
+            border-radius: 26px;
+            padding: 26px 24px;
+            max-width: 460px;
+            width: 100%;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+        }
+
+        .status-card h2 {
+            font-family: 'Fredoka', sans-serif;
+            font-size: clamp(1.5rem, 4.8vw, 2.1rem);
+            margin-bottom: 10px;
+        }
+
+        .edu-tip-box {
+            background: rgba(2, 132, 199, 0.25);
+            border: 2px solid #38bdf8;
+            border-radius: 14px;
+            padding: 12px 14px;
+            margin: 14px 0;
+            font-size: 0.88rem;
+            line-height: 1.5;
+            color: #e0f2fe;
+            text-align: left;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin: 16px 0;
+        }
+
+        .stat-box {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 14px;
+            padding: 10px 6px;
+        }
+
+        .stat-val {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1.4rem;
+            color: #fde047;
+        }
+
+        .stat-label {
+            font-size: 0.7rem;
+            color: #cbd5e1;
+            text-transform: uppercase;
+            font-weight: 700;
+        }
+
+        @media (max-width: 520px) {
+            #joystick-zone { width: 108px; height: 108px; }
+            #joystick-knob { width: 48px; height: 48px; }
+            #jump-btn { width: 88px; height: 88px; font-size: 1.05rem; }
+            #controls { padding: 14px 36px 26px 36px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-wrapper">
+        <canvas id="gameCanvas"></canvas>
+        <canvas id="fallbackCanvas" class="hidden"></canvas>
+
+        <!-- HUD -->
+        <div id="hud" class="hidden">
+            <div class="hud-group">
+                <div class="hud-pill"><span id="hud-level">LEVEL 1/5</span></div>
+                <div class="hud-pill" id="hud-player-pill">👤 <span id="hud-player-name">Pemain</span></div>
+                <div class="hud-pill"><span id="hud-hearts" class="hearts">❤️❤️</span></div>
+            </div>
+            <div class="hud-group">
+                <div class="hud-pill" id="hud-timer-pill">🌤️ <span id="hud-timer">5s</span></div>
+                <div class="hud-pill">⭐ <span id="hud-score">0</span></div>
+                <button id="mute-btn" class="mute-btn" title="Suara">🔊</button>
+            </div>
+        </div>
+
+        <!-- Warning Banner -->
+        <div id="warning-banner" class="hidden">
+            🚨 GEMPA DI LAUT TERDETEKSI! PERINGATAN TSUNAMI!
+        </div>
+
+        <!-- Safe Zone Indicator -->
+        <div id="safe-indicator" class="hidden">
+            ZONA AMAN: 0m ➡️
+        </div>
+
+        <div id="render-badge">3D Mode</div>
+
+        <!-- Mobile Controls -->
+        <div id="controls" class="hidden">
+            <div id="joystick-zone" aria-label="Analog Kiri Kanan">
+                <span class="joy-arrow left">◀</span>
+                <span class="joy-arrow right">▶</span>
+                <div id="joystick-knob"></div>
+            </div>
+            <button id="jump-btn" type="button" aria-label="Tombol Lompat">JUMP</button>
+        </div>
+
+        <!-- Main Menu -->
+        <div id="menu-screen" class="overlay">
+            <button id="btn-lobby-history" type="button" class="lobby-history-btn">📋 Pemain</button>
+            <div class="menu-card">
+                <h1 class="game-title">TSUNAMI</h1>
+                <div class="game-subtitle">GAME EDUKASI KESIAPSIAGAAN BENCANA</div>
+                <div class="btn-group">
+                    <button id="btn-start" class="btn btn-primary">MULAI BERMAIN</button>
+                    <button id="btn-howto" class="btn btn-secondary">CARA BERMAIN</button>
+                    <button id="btn-about" class="btn btn-warning">TENTANG GAME</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal: Data Pemain -->
+        <div id="profile-screen" class="overlay modal-backdrop hidden">
+            <div class="modal-box" style="max-width: 440px;">
+                <div class="modal-header-row">
+                    <h2>👤 DATA PEMAIN</h2>
+                    <button id="btn-open-history" type="button" class="btn-history-small">📋 Pemain</button>
+                </div>
+                <div id="profile-error" class="form-error hidden"></div>
+
+                <div class="form-group">
+                    <label class="form-label" for="input-player-name">Nama Lengkap / Panggilan</label>
+                    <input type="text" id="input-player-name" class="form-input" placeholder="Masukkan nama kamu" maxlength="20" autocomplete="off">
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Usia</label>
+                    <div class="option-grid-3" id="age-options">
+                        <button type="button" class="option-card" data-value="Remaja (12-17 thn)">
+                            <span class="opt-icon">🧑</span>
+                            <span>Remaja</span>
+                            <span style="font-size:0.68rem; font-weight:700; opacity:0.8;">12 - 17 tahun</span>
+                        </button>
+                        <button type="button" class="option-card" data-value="Dewasa Muda (18-25 thn)">
+                            <span class="opt-icon">🧑‍🎓</span>
+                            <span>Dewasa Muda</span>
+                            <span style="font-size:0.68rem; font-weight:700; opacity:0.8;">18 - 25 tahun</span>
+                        </button>
+                        <button type="button" class="option-card" data-value="Dewasa (26+ thn)">
+                            <span class="opt-icon">👨</span>
+                            <span>Dewasa</span>
+                            <span style="font-size:0.68rem; font-weight:700; opacity:0.8;">26+ tahun</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">Jenis Kelamin</label>
+                    <div class="option-grid-2" id="gender-options">
+                        <button type="button" class="option-card" data-value="Laki-Laki">
+                            <span class="opt-icon">👦</span>
+                            <span>Laki-Laki</span>
+                        </button>
+                        <button type="button" class="option-card" data-value="Perempuan">
+                            <span class="opt-icon">👧</span>
+                            <span>Perempuan</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="btn-group" style="margin-top: 16px;">
+                    <button id="btn-confirm-profile" type="button" class="btn btn-primary" style="width:100%;">LANJUT &amp; MULAI</button>
+                    <button id="btn-back-menu" type="button" class="btn btn-secondary" style="width:100%; font-size:0.95rem; padding:11px;">KEMBALI</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal: Daftar Pemain -->
+        <div id="modal-history" class="overlay modal-backdrop hidden">
+            <div class="modal-box" style="max-width: 480px;">
+                <h2>📋 DAFTAR PEMAIN</h2>
+                <div id="history-list" class="history-list"></div>
+                <button id="btn-close-history" type="button" class="btn btn-secondary" style="width:100%">TUTUP</button>
+            </div>
+        </div>
+
+        <!-- Modal: Cara Bermain -->
+        <div id="modal-howto" class="overlay modal-backdrop hidden">
+            <div class="modal-box">
+                <h2>🎮 CARA BERMAIN</h2>
+                <ul>
+                    <li><b>Kontrol HP (Mobile):</b> Geser <b>Analog Virtual</b> di kiri layar untuk berjalan/berlari ke kiri &amp; kanan. Tekan <b>JUMP</b> di kanan layar untuk melompat.</li>
+                    <li><b>Kontrol Komputer:</b> Gunakan tombol <b>Panah Kiri/Kanan</b> atau <b>A / D</b> untuk bergerak, serta <b>Spasi / Panah Atas / W</b> untuk melompat.</li>
+                    <li><b>5 Detik Awal:</b> Permainan dimulai dengan suasana pantai yang tenang dan musik ceria selama 5 detik sebelum gempa di laut terdeteksi dan sirene berbunyi.</li>
+                    <li><b>Sistem Nyawa:</b> Kamu punya <b>2 nyawa (❤️❤️)</b> di setiap level. Jika gagal menyelamatkan diri 2 kali, permainan diulang dari Level 1.</li>
+                </ul>
+                <div class="disclaimer-box">
+                    💡 Catatan Edukasi: Segera evakuasi ke tempat tinggi atau jalur evakuasi resmi begitu merasakan gempa kuat atau mendengar sirene tsunami!
+                </div>
+                <button class="btn btn-secondary" style="width:100%" onclick="closeModals()">MENGERTI</button>
+            </div>
+        </div>
+
+        <!-- Modal: Tentang Game -->
+        <div id="modal-about" class="overlay modal-backdrop hidden">
+            <div class="modal-box">
+                <h2>🌊 TENTANG GAME</h2>
+                <p><b>TSUNAMI</b> adalah game edukasi 3D side-scrolling platformer untuk melatih kesiapsiagaan bencana tsunami secara interaktif.</p>
+                <ul>
+                    <li><b>Level 1:</b> Tsunami Kecil — Naik ke atas mobil</li>
+                    <li><b>Level 2:</b> Tsunami Sedang — Atap rumah 1 lantai</li>
+                    <li><b>Level 3:</b> Tsunami Tinggi — Lantai 2 rumah bertingkat</li>
+                    <li><b>Level 4:</b> Tsunami Sangat Tinggi — Atap gedung kota</li>
+                    <li><b>Level 5:</b> Tsunami Ekstrem — Puncak gunung / dataran tinggi</li>
+                </ul>
+                <div class="disclaimer-box">
+                    ⚠️ DISCLAIMER: Mobil dan atap rumah hanya digunakan sebagai elemen tantangan permainan, BUKAN rekomendasi evakuasi di dunia nyata. Dalam kondisi tsunami sebenarnya, wajib menuju tempat tinggi alami (bukit/gunung) atau bangunan evakuasi vertikal resmi.
+                </div>
+                <button class="btn btn-secondary" style="width:100%" onclick="closeModals()">TUTUP</button>
+            </div>
+        </div>
+
+        <!-- Level Clear -->
+        <div id="levelclear-screen" class="overlay modal-backdrop hidden">
+            <div class="status-card" style="border-color:#22c55e;">
+                <h2 style="color:#4ade80;">✅ EVAKUASI BERHASIL!</h2>
+                <p id="lc-subtitle" style="color:#e2e8f0; font-weight:700; margin-bottom:8px;">Level 1 Selesai!</p>
+                <div class="edu-tip-box">
+                    <div style="font-weight:800; color:#fde047; margin-bottom:4px;">📘 TIPS EDUKASI:</div>
+                    <div id="lc-tip"></div>
+                    <div style="margin-top:8px; font-size:0.76rem; color:#fcd34d;">
+                        *Catatan: Mobil/atap rumah hanya elemen game. Di dunia nyata, wajib menuju tempat tinggi atau jalur evakuasi resmi.
+                    </div>
+                </div>
+                <button id="btn-next-level" class="btn btn-primary" style="width:100%">LANJUT LEVEL</button>
+            </div>
+        </div>
+
+        <!-- Hit / Last Chance -->
+        <div id="retry-screen" class="overlay modal-backdrop hidden">
+            <div class="status-card" style="border-color:#f59e0b;">
+                <h2 style="color:#fbbf24;">🌊 TERKENA TSUNAMI!</h2>
+                <p style="color:#f1f5f9; margin-bottom:14px; font-size:0.98rem;">
+                    Nyawa berkurang 1. Ini <b>KESEMPATAN TERAKHIR (❤️)</b> di level ini! Segera capai Zona Aman!
+                </p>
+                <button id="btn-retry-level" class="btn btn-warning" style="width:100%">COBA LAGI</button>
+            </div>
+        </div>
+
+        <!-- Game Over -->
+        <div id="gameover-screen" class="overlay modal-backdrop hidden">
+            <div class="status-card" style="border-color:#ef4444;">
+                <h2 style="color:#f87171;">GAME OVER</h2>
+                <div class="profile-summary-pill" id="go-profile-summary">Pemain: -</div>
+                <p style="color:#e2e8f0; margin-bottom:14px;">
+                    Nyawa habis! Pelajari jalur evakuasi dan ulangi dari Level 1.
+                </p>
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <div class="stat-val" id="go-level">1/5</div>
+                        <div class="stat-label">Level</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-val" id="go-score">0</div>
+                        <div class="stat-label">Skor</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-val">0</div>
+                        <div class="stat-label">Nyawa</div>
+                    </div>
+                </div>
+                <div class="feedback-box">
+                    <label class="feedback-label" for="go-feedback">❓ Apa kendala yang kamu rasakan ketika bermain, apakah terasa sulit atau tidak? (Wajib diisi)</label>
+                    <textarea id="go-feedback" class="feedback-input" placeholder="Tulis jawabanmu di sini..." maxlength="250"></textarea>
+                    <div id="go-feedback-error" class="feedback-error hidden">⚠️ Silakan isi jawaban terlebih dahulu sebelum melanjutkan!</div>
+                </div>
+                <div class="btn-group">
+                    <button id="btn-restart-all" class="btn btn-danger" style="width:100%">MAIN LAGI</button>
+                    <button id="btn-go-lobby" class="btn btn-secondary" style="width:100%">KEMBALI KE LOBBY</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Victory -->
+        <div id="victory-screen" class="overlay modal-backdrop hidden" style="background: rgba(15, 23, 42, 0.42);">
+            <div class="status-card" style="border-color:#fde047;">
+                <h2 id="vic-title" style="color:#fde047;">🏆 SELAMAT! KAMU BERHASIL!</h2>
+                <div class="profile-summary-pill" id="vic-profile-summary">Pemain: -</div>
+                <p style="color:#4ade80; font-weight:800; font-size:0.9rem; margin-bottom:12px;">
+                    ANDA ADALAH PEMENANG KESIAPSIAGAAN BENCANA!
+                </p>
+                <div class="stats-grid">
+                    <div class="stat-box">
+                        <div class="stat-val" id="vic-score">0</div>
+                        <div class="stat-label">Total Skor</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-val" id="vic-lives">❤️❤️</div>
+                        <div class="stat-label">Sisa Nyawa</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-val">5/5</div>
+                        <div class="stat-label">Selesai</div>
+                    </div>
+                </div>
+                <div class="feedback-box">
+                    <label class="feedback-label" for="vic-feedback">❓ Apa kendala yang kamu rasakan ketika bermain, apakah terasa sulit atau tidak? (Wajib diisi)</label>
+                    <textarea id="vic-feedback" class="feedback-input" placeholder="Tulis jawabanmu di sini..." maxlength="250"></textarea>
+                    <div id="vic-feedback-error" class="feedback-error hidden">⚠️ Silakan isi jawaban terlebih dahulu sebelum kembali ke lobby!</div>
+                </div>
+                <div class="edu-tip-box" style="font-size:0.82rem;">
+                    <b>Ingat selalu prinsip 20-20-20:</b> Gempa kuat 20 detik, segera evakuasi dalam 20 menit ke tempat setinggi minimal 20 meter atau ikuti jalur evakuasi resmi.
+                </div>
+                <button id="btn-play-again" class="btn btn-primary" style="width:100%">SIMPAN &amp; KEMBALI KE LOBBY</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================
+           1. AUDIO MANAGER (WEB AUDIO API)
+           ========================================================= */
+        class SoundManager {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.happyInterval = null;
+                this.sirenOsc = null;
+                this.sirenLfo = null;
+                this.sirenGain = null;
+                this.sirenActive = false;
+                this.waveSource = null;
+                this.waveGain = null;
+                this.waveFilter = null;
+                this.waveLfo = null;
+                this.waveActive = false;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            }
+            toggleMute() {
+                this.muted = !this.muted;
+                if (this.muted) { this.stopHappyMusic(); this.stopSiren(); this.stopWaveRumble(); }
+                return this.muted;
+            }
+            playTone(type, f1, f2, dur, vol) {
+                if (this.muted || !this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(f1, this.ctx.currentTime);
+                if (f2 !== f1) osc.frequency.exponentialRampToValueAtTime(f2, this.ctx.currentTime + dur);
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + dur);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + dur + 0.02);
+            }
+            playJump() { this.playTone('triangle', 220, 560, 0.14, 0.16); }
+            playLand() { this.playTone('sine', 130, 55, 0.08, 0.1); }
+            playHit() { this.playTone('sawtooth', 180, 50, 0.45, 0.2); }
+            playEarthquake() { this.playTone('sawtooth', 58, 28, 1.1, 0.22); }
+            playWinLevel() {
+                if (this.muted || !this.ctx) return;
+                [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+                    setTimeout(() => this.playTone('triangle', freq, freq, 0.22, 0.14), i * 100);
+                });
+            }
+            playVictory() {
+                if (this.muted || !this.ctx) return;
+                [523.25, 659.25, 783.99, 659.25, 1046.5].forEach((freq, i) => {
+                    setTimeout(() => this.playTone('triangle', freq, freq, i === 4 ? 0.5 : 0.16, 0.15), i * 130);
+                });
+            }
+            startHappyMusic() {
+                if (this.muted || !this.ctx || this.happyInterval) return;
+                const melody = [523.25, 587.33, 659.25, 523.25, 659.25, 783.99, 659.25, 587.33];
+                let step = 0;
+                const tick = () => this.playTone('triangle', melody[step++ % melody.length], melody[step % melody.length], 0.24, 0.06);
+                tick();
+                this.happyInterval = setInterval(tick, 360);
+            }
+            stopHappyMusic() {
+                if (this.happyInterval) { clearInterval(this.happyInterval); this.happyInterval = null; }
+            }
+            startSiren() {
+                if (this.muted || !this.ctx || this.sirenActive) return;
+                this.sirenActive = true;
+                this.sirenOsc = this.ctx.createOscillator();
+                this.sirenLfo = this.ctx.createOscillator();
+                this.sirenGain = this.ctx.createGain();
+                const lfoGain = this.ctx.createGain();
+                this.sirenOsc.type = 'sawtooth';
+                this.sirenOsc.frequency.setValueAtTime(620, this.ctx.currentTime);
+                this.sirenLfo.type = 'sine';
+                this.sirenLfo.frequency.setValueAtTime(0.85, this.ctx.currentTime);
+                lfoGain.gain.setValueAtTime(210, this.ctx.currentTime);
+                this.sirenGain.gain.setValueAtTime(0.04, this.ctx.currentTime);
+                this.sirenLfo.connect(lfoGain);
+                lfoGain.connect(this.sirenOsc.frequency);
+                this.sirenOsc.connect(this.sirenGain);
+                this.sirenGain.connect(this.ctx.destination);
+                this.sirenLfo.start();
+                this.sirenOsc.start();
+            }
+            stopSiren() {
+                this.sirenActive = false;
+                try {
+                    if (this.sirenOsc) { this.sirenOsc.stop(); this.sirenOsc.disconnect(); }
+                    if (this.sirenLfo) { this.sirenLfo.stop(); this.sirenLfo.disconnect(); }
+                    if (this.sirenGain) this.sirenGain.disconnect();
+                } catch (e) {}
+                this.sirenOsc = this.sirenLfo = this.sirenGain = null;
+            }
+            startWaveRumble() {
+                if (this.muted || !this.ctx || this.waveActive) return;
+                this.waveActive = true;
+                try {
+                    const bufferSize = this.ctx.sampleRate * 2;
+                    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    let lastOut = 0.0;
+                    // Brown noise agar terdengar berat seperti gemuruh ombak besar
+                    for (let i = 0; i < bufferSize; i++) {
+                        const white = Math.random() * 2 - 1;
+                        data[i] = (lastOut + (0.02 * white)) / 1.02;
+                        lastOut = data[i];
+                        data[i] *= 3.5;
+                    }
+                    const source = this.ctx.createBufferSource();
+                    source.buffer = buffer;
+                    source.loop = true;
+
+                    const filter = this.ctx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(340, this.ctx.currentTime);
+                    filter.Q.setValueAtTime(0.8, this.ctx.currentTime);
+
+                    const lfo = this.ctx.createOscillator();
+                    const lfoGain = this.ctx.createGain();
+                    lfo.type = 'sine';
+                    lfo.frequency.setValueAtTime(0.45, this.ctx.currentTime);
+                    lfoGain.gain.setValueAtTime(140, this.ctx.currentTime);
+                    lfo.connect(lfoGain);
+                    lfoGain.connect(filter.frequency);
+
+                    const gain = this.ctx.createGain();
+                    gain.gain.setValueAtTime(0.01, this.ctx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.28, this.ctx.currentTime + 0.8);
+
+                    source.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    source.start();
+                    lfo.start();
+                    this.waveSource = source;
+                    this.waveFilter = filter;
+                    this.waveGain = gain;
+                    this.waveLfo = lfo;
+                } catch (e) {
+                    this.waveActive = false;
+                }
+            }
+            stopWaveRumble() {
+                this.waveActive = false;
+                try {
+                    if (this.waveSource) { this.waveSource.stop(); this.waveSource.disconnect(); }
+                    if (this.waveLfo) { this.waveLfo.stop(); this.waveLfo.disconnect(); }
+                    if (this.waveFilter) this.waveFilter.disconnect();
+                    if (this.waveGain) this.waveGain.disconnect();
+                } catch (e) {}
+                this.waveSource = this.waveFilter = this.waveGain = this.waveLfo = null;
+            }
+        }
+        const sound = new SoundManager();
+
+        /* =========================================================
+           2. GAME STATE & 5 LEVEL DEFINITIONS
+           World coordinate unit: 1 unit ≈ 1 meter (y=0 is ground)
+           ========================================================= */
+        let gameState = 'MENU'; // MENU, CALM, PLAYING, WAVE, LEVEL_CLEAR, HIT, GAME_OVER, VICTORY
+        let currentLevelIndex = 0;
+        let lives = 2;
+        let score = 0;
+        let calmTimer = 5;
+        let warningTimer = 14;
+        let waveX = -22;
+        let waveSpeed = 5.5;
+        let waveHeight = 2.2;
+        let worldWidth = 42;
+        let cameraX = 4;
+        let animTime = 0;
+        let screenShake = 0;
+
+        let playerProfile = {
+            name: '',
+            ageGroup: '',
+            gender: ''
+        };
+
+        // Penyimpanan online (real-time) untuk daftar pemain
+        let onlinePlayers = [];
+        let currentOnlineDocId = null;
+
+        function renderPlayerHistory() {
+            const container = document.getElementById('history-list');
+            const list = onlinePlayers;
+            if (!list.length) {
+                container.innerHTML = '<div class="history-empty">Belum ada pemain yang tercatat.<br>Isi data diri dan mulai bermain untuk tampil di sini!</div>';
+                return;
+            }
+            container.innerHTML = list.map((item, idx) => `
+                <div class="history-item" style="flex-direction:column; align-items:stretch;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+                        <div class="history-item-left">
+                            <div class="history-name">${idx + 1}. ${item.name || 'Pemain'}</div>
+                            <div class="history-meta">${item.ageGroup || '-'} • ${item.gender || '-'} • ${item.time || ''}</div>
+                        </div>
+                        <div class="history-score">
+                            Lvl ${item.level || 1}/5<br>
+                            <span style="color:#f59e0b; font-size:0.82rem;">⭐ ${item.score || 0}</span>
+                        </div>
+                    </div>
+                    ${item.feedback ? `<div class="history-feedback">💬 Kendala: ${item.feedback}</div>` : ''}
+                </div>
+            `).join('');
+        }
+
+        function savePlayerToHistory(profile, levelReached, finalScore, status, feedback = '') {
+            if (window.saveOnlinePlayer) {
+                window.saveOnlinePlayer(profile, levelReached, finalScore, status, feedback);
+            }
+        }
+
+        function updateLatestFeedback(feedbackText) {
+            if (window.updateOnlineFeedback) {
+                window.updateOnlineFeedback(feedbackText);
+            }
+        }
+
+        const GRAVITY = 26;
+        const player = {
+            x: 2.5, y: 0, w: 0.9, h: 1.8,
+            vx: 0, vy: 0, speed: 7.4, jumpPower: 11.8,
+            grounded: true, facing: 1, walkCycle: 0,
+            inWater: false, tired: false
+        };
+
+        const keys = { left: false, right: false };
+        let joyValue = 0;
+
+        let platforms = [];
+        let safeZone = null;
+        let confetti2D = [];
+
+        const LEVELS = [
+            {
+                id: 1, name: 'Tsunami Kecil', warningTime: 14, waveHeight: 2.1, waveSpeed: 5.2, worldWidth: 38,
+                tip: 'Kenali tanda-tanda alam sebelum tsunami: gempa bumi kuat, suara gemuruh dari laut, dan air laut surut tiba-tiba.',
+                build: () => [
+                    { x: 9, w: 1.8, h: 1.1, type: 'crate' },
+                    { x: 14.5, w: 2.8, h: 0.9, type: 'log' },
+                    { x: 20.5, w: 1.8, h: 1.2, type: 'crate' },
+                    { x: 25.5, w: 4.4, h: 2.3, type: 'car', safe: true }
+                ]
+            },
+            {
+                id: 2, name: 'Tsunami Sedang', warningTime: 15, waveHeight: 3.4, waveSpeed: 5.8, worldWidth: 44,
+                tip: 'Segera evakuasi begitu mendengar sirene peringatan. Jangan menunggu gelombang terlihat untuk mulai menyelamatkan diri!',
+                build: () => [
+                    { x: 8, w: 1.8, h: 1.2, type: 'crate' },
+                    { x: 13.5, w: 3.4, h: 1.6, type: 'car' },
+                    { x: 20, w: 1.8, h: 1.3, type: 'crate' },
+                    { x: 24.5, w: 3.2, h: 1.8, type: 'car' },
+                    { x: 28.8, w: 2.1, h: 2.7, type: 'step' },
+                    { x: 31.8, w: 6.2, h: 3.9, type: 'house1', safe: true }
+                ]
+            },
+            {
+                id: 3, name: 'Tsunami Tinggi', warningTime: 16, waveHeight: 4.8, waveSpeed: 6.3, worldWidth: 50,
+                tip: 'Utamakan evakuasi ke tempat yang lebih tinggi atau jalur evakuasi resmi yang telah ditandai rambu hijau.',
+                build: () => [
+                    { x: 8, w: 1.8, h: 1.3, type: 'crate' },
+                    { x: 13, w: 3.4, h: 1.8, type: 'car' },
+                    { x: 19, w: 4.2, h: 3.1, type: 'house1' },
+                    { x: 25.5, w: 1.8, h: 1.5, type: 'crate' },
+                    { x: 29.5, w: 3.4, h: 2.2, type: 'car' },
+                    { x: 33.8, w: 2.4, h: 3.8, type: 'step' },
+                    { x: 37, w: 6.6, h: 5.4, type: 'house2', safe: true }
+                ]
+            },
+            {
+                id: 4, name: 'Tsunami Sangat Tinggi', warningTime: 18, waveHeight: 6.2, waveSpeed: 6.8, worldWidth: 56,
+                tip: 'Di daerah perkotaan datar, gunakan Tempat Evakuasi Vertikal (TEV) seperti gedung bertingkat tinggi yang tahan gempa.',
+                build: () => [
+                    { x: 7.5, w: 3.2, h: 1.5, type: 'car' },
+                    { x: 13, w: 1.8, h: 1.4, type: 'crate' },
+                    { x: 17, w: 4.0, h: 3.0, type: 'house1' },
+                    { x: 23.5, w: 3.4, h: 2.0, type: 'car' },
+                    { x: 28.5, w: 2.5, h: 3.5, type: 'step' },
+                    { x: 32.5, w: 4.0, h: 4.9, type: 'house2' },
+                    { x: 38, w: 2.4, h: 6.0, type: 'step' },
+                    { x: 41.5, w: 7.0, h: 7.2, type: 'building', safe: true }
+                ]
+            },
+            {
+                id: 5, name: 'Tsunami Ekstrem', warningTime: 20, waveHeight: 7.4, waveSpeed: 7.2, worldWidth: 64,
+                tip: 'Ikuti arahan petugas BPBD/BMKG dan JANGAN kembali ke pantai sebelum dinyatakan aman karena tsunami bisa datang berulang!',
+                build: () => [
+                    { x: 7.5, w: 3.2, h: 1.6, type: 'car' },
+                    { x: 13, w: 3.6, h: 2.8, type: 'house1' },
+                    { x: 19, w: 1.8, h: 1.6, type: 'crate' },
+                    { x: 23, w: 3.5, h: 2.8, type: 'car' },
+                    { x: 28.5, w: 3.8, h: 4.0, type: 'house2' },
+                    { x: 34.5, w: 3.0, h: 2.5, type: 'rock' },
+                    { x: 39, w: 3.2, h: 4.1, type: 'rock' },
+                    { x: 43.8, w: 3.4, h: 5.7, type: 'rock' },
+                    { x: 48.8, w: 3.0, h: 7.0, type: 'rock' },
+                    { x: 53, w: 7.8, h: 8.3, type: 'mountain', safe: true }
+                ]
+            }
+        ];
+
+        /* =========================================================
+           3. THREE.JS 3D ENGINE (WITH AUTOMATIC 2D FALLBACK)
+           ========================================================= */
+        const glCanvas = document.getElementById('gameCanvas');
+        const fbCanvas = document.getElementById('fallbackCanvas');
+        const fbCtx = fbCanvas.getContext('2d');
+        const renderBadge = document.getElementById('render-badge');
+
+        let use3D = false;
+        let renderer, scene, camera;
+        let worldGroup, aftermathGroup, confettiGroup;
+        let oceanGeo, oceanBaseZ = [];
+        let oceanMesh;
+        let oceanRecede = 0; // 0 = tenang normal, 1 = surut habis ke kiri
+        let waveMesh, playerRig;
+        let sunLight, hemiLight, ambientLight;
+
+        function init3D() {
+            try {
+                if (typeof THREE === 'undefined') throw new Error('Three.js not loaded');
+                renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: false, powerPreference: 'default' });
+                const w = window.innerWidth || 800;
+                const h = window.innerHeight || 600;
+                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                renderer.setSize(w, h, false);
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                renderer.toneMappingExposure = 1.08;
+
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(0x5dade2);
+                scene.fog = new THREE.FogExp2(0x87ceeb, 0.009);
+
+                camera = new THREE.PerspectiveCamera(48, w / h, 0.1, 220);
+                camera.position.set(4, 6.5, 19);
+                camera.lookAt(4, 2.5, 0);
+
+                // Bright Three-point Coastal Lighting
+                ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+                scene.add(ambientLight);
+
+                hemiLight = new THREE.HemisphereLight(0xdbeafe, 0xfde68a, 0.65);
+                scene.add(hemiLight);
+                sunLight = new THREE.DirectionalLight(0xfffbeb, 1.25);
+                sunLight.position.set(22, 34, 24);
+                sunLight.castShadow = true;
+                sunLight.shadow.mapSize.set(2048, 2048);
+                sunLight.shadow.bias = -0.0005;
+                sunLight.shadow.camera.left = -40;
+                sunLight.shadow.camera.right = 40;
+                sunLight.shadow.camera.top = 30;
+                sunLight.shadow.camera.bottom = -10;
+                scene.add(sunLight);
+
+                // Ground: Beach Sand + Asphalt Road
+                const sand = new THREE.Mesh(
+                    new THREE.BoxGeometry(160, 2, 36),
+                    new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.9 })
+                );
+                sand.position.set(30, -1, 0);
+                sand.receiveShadow = true;
+                scene.add(sand);
+
+                const road = new THREE.Mesh(
+                    new THREE.BoxGeometry(160, 0.12, 4.4),
+                    new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
+                );
+                road.position.set(30, 0.04, 0);
+                road.receiveShadow = true;
+                scene.add(road);
+
+                // Dashed road lines
+                const dashMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+                for (let x = -20; x < 90; x += 3.5) {
+                    const dash = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.14, 0.18), dashMat);
+                    dash.position.set(x, 0.05, 0);
+                    scene.add(dash);
+                }
+
+                // Dynamic 3D Ocean behind beach (higher mesh resolution)
+                oceanGeo = new THREE.PlaneGeometry(180, 48, 96, 32);
+                oceanGeo.rotateX(-Math.PI / 2);
+                const pos = oceanGeo.attributes.position;
+                for (let i = 0; i < pos.count; i++) oceanBaseZ.push(pos.getY(i));
+                const oceanMat = new THREE.MeshStandardMaterial({
+                    color: 0x0284c7, roughness: 0.18, metalness: 0.25, flatShading: false
+                });
+                oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
+                oceanMesh.position.set(28, 0.25, -26);
+                oceanMesh.receiveShadow = true;
+                scene.add(oceanMesh);
+
+                // Distant 3D Mountains backdrop
+                for (let i = 0; i < 9; i++) {
+                    const hgt = 11 + (i % 3) * 6;
+                    const rad = 8 + (i % 2) * 3;
+                    const m = create3DMountain(rad * 1.9, hgt, 10, false);
+                    m.position.set(-10 + i * 11, -0.5, -22 - (i % 2) * 5);
+                    scene.add(m);
+                }
+
+                // Fluffy 3D Clouds
+                const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 });
+                for (let i = 0; i < 8; i++) {
+                    const g = new THREE.Group();
+                    [0, 1.8, -1.6].forEach((ox, idx) => {
+                        const puff = new THREE.Mesh(new THREE.SphereGeometry(idx === 0 ? 1.8 : 1.3, 8, 8), cloudMat);
+                        puff.position.set(ox, idx === 0 ? 0.4 : 0, 0);
+                        g.add(puff);
+                    });
+                    g.position.set(-10 + i * 12, 13 + (i % 2) * 2.5, -14);
+                    scene.add(g);
+                }
+
+                // Groups
+                worldGroup = new THREE.Group();
+                scene.add(worldGroup);
+
+                aftermathGroup = new THREE.Group();
+                aftermathGroup.visible = false;
+                build3DAftermath();
+                scene.add(aftermathGroup);
+
+                confettiGroup = new THREE.Group();
+                confettiGroup.visible = false;
+                build3DConfetti();
+                scene.add(confettiGroup);
+
+                // Towering 3D Tsunami Wave
+                waveMesh = create3DWave();
+                waveMesh.position.set(-30, 0, 0);
+                waveMesh.visible = false;
+                scene.add(waveMesh);
+
+                // Articulated 3D Human Character
+                playerRig = create3DPlayer();
+                scene.add(playerRig.group);
+
+                use3D = true;
+                glCanvas.classList.remove('hidden');
+                fbCanvas.classList.add('hidden');
+                renderBadge.textContent = '3D WebGL Aktif';
+                rebuild3DLevel(0);
+            } catch (err) {
+                console.warn('WebGL/Three.js fallback to 2D Canvas:', err);
+                use3D = false;
+                glCanvas.classList.add('hidden');
+                fbCanvas.classList.remove('hidden');
+                renderBadge.textContent = '2D Mode (Fallback)';
+                resizeAll();
+            }
+        }
+
+        function create3DWave() {
+            const g = new THREE.Group();
+
+            // 1. Bentuk gulungan ombak tsunami melengkung (2D shape -> Extrude 3D)
+            const waveShape = new THREE.Shape();
+            waveShape.moveTo(-22, 0);
+            waveShape.lineTo(1.2, 0);
+            // Bagian cekung dalam ombak yang menggulung ke depan
+            waveShape.quadraticCurveTo(-1.1, 0.28, -0.55, 0.62);
+            waveShape.quadraticCurveTo(-0.05, 0.88, 0.48, 0.72);
+            waveShape.quadraticCurveTo(0.85, 0.6, 0.62, 0.86);
+            // Punggung ombak tinggi melengkung ke belakang
+            waveShape.quadraticCurveTo(0.05, 1.15, -1.35, 1.04);
+            waveShape.quadraticCurveTo(-3.1, 0.86, -5.2, 0.56);
+            waveShape.lineTo(-22, 0.48);
+            waveShape.closePath();
+
+            const waveGeo = new THREE.ExtrudeGeometry(waveShape, {
+                depth: 13.6,
+                bevelEnabled: false
+            });
+            waveGeo.translate(0, 0, -6.8);
+
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: 0x0b5ea8,
+                roughness: 0.25,
+                metalness: 0.12
+            });
+            const bodyMesh = new THREE.Mesh(waveGeo, bodyMat);
+            g.add(bodyMesh);
+
+            // 2. Lapisan biru tua di sisi dalam cekungan ombak
+            const innerShape = new THREE.Shape();
+            innerShape.moveTo(-2.4, 0.08);
+            innerShape.quadraticCurveTo(-0.95, 0.35, -0.45, 0.65);
+            innerShape.quadraticCurveTo(0.0, 0.86, 0.42, 0.74);
+            innerShape.quadraticCurveTo(-0.25, 0.98, -1.5, 0.86);
+            innerShape.quadraticCurveTo(-2.6, 0.7, -3.6, 0.36);
+            innerShape.closePath();
+
+            const innerGeo = new THREE.ExtrudeGeometry(innerShape, { depth: 13.7, bevelEnabled: false });
+            innerGeo.translate(0, 0, -6.85);
+            const innerMat = new THREE.MeshStandardMaterial({ color: 0x074182, roughness: 0.3 });
+            g.add(new THREE.Mesh(innerGeo, innerMat));
+
+            // 3. Garis/lapisan biru muda (cyan) di bagian bawah & punggung ombak
+            const ribbonShape = new THREE.Shape();
+            ribbonShape.moveTo(-22, 0.42);
+            ribbonShape.lineTo(-5.1, 0.48);
+            ribbonShape.quadraticCurveTo(-3.0, 0.78, -1.35, 0.96);
+            ribbonShape.quadraticCurveTo(0.02, 1.06, 0.56, 0.82);
+            ribbonShape.quadraticCurveTo(0.0, 1.16, -1.4, 1.07);
+            ribbonShape.quadraticCurveTo(-3.15, 0.9, -5.25, 0.6);
+            ribbonShape.lineTo(-22, 0.52);
+            ribbonShape.closePath();
+
+            const ribbonGeo = new THREE.ExtrudeGeometry(ribbonShape, { depth: 13.76, bevelEnabled: false });
+            ribbonGeo.translate(0, 0, -6.88);
+            const ribbonMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd });
+            g.add(new THREE.Mesh(ribbonGeo, ribbonMat));
+
+            // 4. Buih putih tebal di puncak gulungan ombak
+            const foamMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+            const foamLightMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+
+            const foamPuffs = [
+                { x: -0.95, y: 1.04, r: 0.19, m: foamMat },
+                { x: -0.55, y: 1.07, r: 0.22, m: foamMat },
+                { x: -0.15, y: 1.05, r: 0.24, m: foamMat },
+                { x: 0.25, y: 0.98, r: 0.22, m: foamMat },
+                { x: 0.56, y: 0.86, r: 0.19, m: foamLightMat },
+                { x: 0.76, y: 0.72, r: 0.13, m: foamMat },
+                // Percikan air di bawah ujung gulungan
+                { x: 0.35, y: 0.58, r: 0.08, m: foamLightMat },
+                { x: 0.58, y: 0.52, r: 0.07, m: foamMat },
+                { x: 0.18, y: 0.46, r: 0.06, m: foamMat }
+            ];
+
+            foamPuffs.forEach(p => {
+                const puff = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r, 13.9, 14), p.m);
+                puff.rotation.x = Math.PI / 2;
+                puff.position.set(p.x, p.y, 0);
+                g.add(puff);
+            });
+
+            return g;
+        }
+
+        function create3DPlayer() {
+            const group = new THREE.Group();
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde2c8, roughness: 0.65 });
+            const blushMat = new THREE.MeshBasicMaterial({ color: 0xf4a8a8, transparent: true, opacity: 0.65 });
+            const shirtMat = new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.55 });
+            const pantsMat = new THREE.MeshStandardMaterial({ color: 0x3b6ea5, roughness: 0.75 });
+            const shoeMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.6 });
+            const shoeSoleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+            const hairMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.85 });
+            const eyeMat = new THREE.MeshBasicMaterial({ color: 0x2a1b12 });
+
+            // Badan / Baju
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.66, 0.34), shirtMat);
+            torso.position.y = 1.02;
+            torso.castShadow = true;
+            group.add(torso);
+
+            // Kerah & kancing kecil untuk laki-laki
+            const boyDetails = new THREE.Group();
+            const collar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.36), new THREE.MeshStandardMaterial({ color: 0x93c5fd }));
+            collar.position.set(0, 1.33, 0);
+            boyDetails.add(collar);
+            for (let i = 0; i < 3; i++) {
+                const btn = new THREE.Mesh(new THREE.SphereGeometry(0.028, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+                btn.position.set(0.29, 1.2 - i * 0.14, 0);
+                boyDetails.add(btn);
+            }
+            group.add(boyDetails);
+
+            // Kepala + wajah lucu
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), skinMat);
+            head.position.y = 1.62;
+            head.castShadow = true;
+            group.add(head);
+
+            // Mata & pipi merona (sisi depan +X)
+            [-0.1, 0.1].forEach(ez => {
+                const eye = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), eyeMat);
+                eye.position.set(0.27, 1.64, ez);
+                group.add(eye);
+            });
+            [-0.16, 0.16].forEach(bz => {
+                const blush = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), blushMat);
+                blush.position.set(0.25, 1.54, bz);
+                blush.scale.set(0.4, 0.7, 1);
+                group.add(blush);
+            });
+
+            // Rambut Laki-Laki (kiri pada gambar referensi)
+            const boyHair = new THREE.Group();
+            const boyTop = new THREE.Mesh(new THREE.SphereGeometry(0.315, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
+            boyTop.position.y = 1.66;
+            const boyBang = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.52), hairMat);
+            boyBang.position.set(0.14, 1.86, 0);
+            boyBang.rotation.z = -0.25;
+            boyHair.add(boyTop, boyBang);
+            group.add(boyHair);
+
+            // Rambut Perempuan (kanan pada gambar referensi: panjang + cepol ikat merah)
+            const girlHair = new THREE.Group();
+            const girlTop = new THREE.Mesh(new THREE.SphereGeometry(0.318, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+            girlTop.position.y = 1.66;
+            const girlBack = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.72, 12), hairMat);
+            girlBack.position.set(-0.18, 1.32, 0);
+            const bun = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), hairMat);
+            bun.position.set(-0.18, 1.98, 0);
+            const tie = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.03, 8, 12), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+            tie.position.set(-0.18, 1.89, 0);
+            tie.rotation.x = Math.PI / 2;
+            girlHair.add(girlTop, girlBack, bun, tie);
+            girlHair.visible = false;
+            group.add(girlHair);
+
+            // Lengan
+            const armL = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.54, 0.17), skinMat);
+            armL.position.set(0, 0.98, 0.3);
+            const armR = armL.clone();
+            armR.position.z = -0.3;
+            group.add(armL, armR);
+
+            // Kaki (celana panjang / celana pendek) + Sepatu
+            const legL = new THREE.Group();
+            legL.position.set(0, 0.68, 0.14);
+            const legLUpper = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.34, 0.21), pantsMat);
+            legLUpper.position.y = -0.17;
+            const legLLowerMat = pantsMat.clone();
+            const legLLower = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.26, 0.19), legLLowerMat);
+            legLLower.position.y = -0.45;
+            const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.12, 0.22), shoeMat);
+            shoeL.position.set(0.04, -0.62, 0);
+            const soleL = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.04, 0.23), shoeSoleMat);
+            soleL.position.set(0.04, -0.66, 0);
+            legL.add(legLUpper, legLLower, shoeL, soleL);
+            legL.castShadow = true;
+
+            const legR = legL.clone();
+            legR.position.z = -0.14;
+            group.add(legL, legR);
+
+            return {
+                group, torso, head, armL, armR, legL, legR,
+                boyHair, girlHair, boyDetails,
+                shirtMat, pantsMat, shoeMat, legLLowerMat
+            };
+        }
+
+        function create3DCar(w, h, colorHex, isSafe) {
+            const g = new THREE.Group();
+            const isWreck = colorHex === 0x64748b;
+            const bodyColor = isWreck ? 0x64748b : (isSafe ? 0xdbeafe : 0xd1d5db);
+
+            const bodyMat = new THREE.MeshStandardMaterial({
+                color: bodyColor,
+                roughness: isWreck ? 0.85 : 0.22,
+                metalness: isWreck ? 0.2 : 0.72
+            });
+            const darkTrimMat = new THREE.MeshStandardMaterial({
+                color: 0x1e293b,
+                roughness: 0.65,
+                metalness: 0.25
+            });
+            const glassMat = new THREE.MeshStandardMaterial({
+                color: 0x0f172a,
+                roughness: 0.12,
+                metalness: 0.85
+            });
+
+            // Siluet bodi sport coupe (mirip gambar referensi)
+            const halfW = w * 0.5;
+            const carShape = new THREE.Shape();
+            carShape.moveTo(-halfW, 0.38);
+            carShape.lineTo(-halfW + 0.08, 0.88);
+            carShape.lineTo(-halfW + 0.12, 1.08);
+            carShape.lineTo(-w * 0.22, 1.38);
+            carShape.quadraticCurveTo(-w * 0.02, 1.56, w * 0.14, 1.34);
+            carShape.lineTo(w * 0.28, 1.02);
+            carShape.lineTo(halfW - 0.12, 0.82);
+            carShape.lineTo(halfW, 0.58);
+            carShape.lineTo(halfW - 0.06, 0.36);
+            carShape.lineTo(-halfW + 0.14, 0.34);
+            carShape.closePath();
+
+            const extrudeGeo = new THREE.ExtrudeGeometry(carShape, {
+                depth: 1.95,
+                bevelEnabled: true,
+                bevelThickness: 0.12,
+                bevelSize: 0.08,
+                bevelSegments: 3
+            });
+            extrudeGeo.center();
+            const scaleY = h / 1.65;
+            const body = new THREE.Mesh(extrudeGeo, bodyMat);
+            body.scale.set(1, scaleY, 1);
+            body.position.set(0, h * 0.56, 0);
+            body.castShadow = true;
+            body.receiveShadow = true;
+            g.add(body);
+
+            // Kaca samping gelap coupe
+            const winShape = new THREE.Shape();
+            winShape.moveTo(-w * 0.24, 1.06);
+            winShape.quadraticCurveTo(-w * 0.03, 1.44, w * 0.18, 1.02);
+            winShape.lineTo(-w * 0.24, 1.06);
+            const winGeo = new THREE.ExtrudeGeometry(winShape, { depth: 2.22, bevelEnabled: false });
+            winGeo.center();
+            const sideWin = new THREE.Mesh(winGeo, glassMat);
+            sideWin.scale.set(1, scaleY, 1);
+            sideWin.position.set(-w * 0.03, h * 0.72, 0);
+            g.add(sideWin);
+
+            // Ventilasi samping hitam & skirt bawah
+            const sideSkirt = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.12 * scaleY, 2.22), darkTrimMat);
+            sideSkirt.position.set(0, 0.42 * scaleY, 0);
+            g.add(sideSkirt);
+
+            const sideVent = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.45 * scaleY, 2.23), darkTrimMat);
+            sideVent.position.set(-w * 0.18, 0.72 * scaleY, 0);
+            sideVent.rotation.z = -0.22;
+            g.add(sideVent);
+
+            // Spion samping
+            [-1.12, 1.12].forEach(sz => {
+                const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.12, 0.16), bodyMat);
+                mirror.position.set(w * 0.1, 0.98 * scaleY, sz);
+                g.add(mirror);
+            });
+
+            // Roda & pelek 5 palang
+            const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.92 });
+            const rimMat = new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.25, metalness: 0.8 });
+            const wheelR = 0.39 * Math.min(1.15, scaleY);
+            [-w * 0.31, w * 0.31].forEach(wx => {
+                [-1.14, 1.14].forEach(wz => {
+                    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(wheelR, wheelR, 0.26, 22), wheelMat);
+                    wheel.rotation.x = Math.PI / 2;
+                    wheel.position.set(wx, wheelR, wz);
+                    const rim = new THREE.Mesh(new THREE.CylinderGeometry(wheelR * 0.6, wheelR * 0.6, 0.28, 12), rimMat);
+                    rim.rotation.x = Math.PI / 2;
+                    rim.position.set(wx, wheelR, wz);
+                    g.add(wheel, rim);
+                });
+            });
+
+            // Lampu depan LED tajam & lampu belakang merah memanjang
+            const headlightMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+            const taillightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+            [-0.78, 0.78].forEach(lz => {
+                const hl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.38), headlightMat);
+                hl.position.set(halfW - 0.16, 0.72 * scaleY, lz);
+                g.add(hl);
+            });
+            const tailBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.09, 1.85), taillightMat);
+            tailBar.position.set(-halfW + 0.04, 0.9 * scaleY, 0);
+            g.add(tailBar);
+
+            if (isSafe) addSafeMarker(g, h);
+            return g;
+        }
+
+        function create3DHouse(w, h, floors, isSafe) {
+            const g = new THREE.Group();
+            const wallColor = 0xfcdab7;     // Krem lembut
+            const roofColor = 0xf0627f;     // Merah muda / coral
+            const chimPink = 0xf9a8b8;      // Pink muda cerobong
+            const winBlue = 0x38bdf8;       // Biru kaca jendela
+            const frameDark = 0x1e3a5f;     // Bingkai silang biru tua
+            const doorBrown = 0xc69c72;     // Pintu kayu cokelat muda
+            const bushGreen = 0x6ee7b7;     // Semak hijau lembut
+
+            const depth = 3.2;
+            const frontZ = depth / 2;
+            const bodyH = h * 0.62;
+            const roofH = h - bodyH;
+
+            const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.85 });
+            const roofMat = new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.7 });
+            const pinkMat = new THREE.MeshStandardMaterial({ color: chimPink, roughness: 0.75 });
+            const winMat = new THREE.MeshStandardMaterial({ color: winBlue, roughness: 0.2 });
+            const bushMat = new THREE.MeshStandardMaterial({ color: bushGreen, roughness: 0.85 });
+
+            // Dinding utama
+            const body = new THREE.Mesh(new THREE.BoxGeometry(w, bodyH, depth), wallMat);
+            body.position.y = bodyH / 2;
+            body.castShadow = true;
+            body.receiveShadow = true;
+            g.add(body);
+
+            // Atap segitiga (gable)
+            const gableShape = new THREE.Shape();
+            gableShape.moveTo(-w / 2, 0);
+            gableShape.lineTo(w / 2, 0);
+            gableShape.lineTo(0, roofH);
+            gableShape.closePath();
+            const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: depth, bevelEnabled: false });
+            gableGeo.translate(0, bodyH, -depth / 2);
+            const gable = new THREE.Mesh(gableGeo, wallMat);
+            g.add(gable);
+
+            const overhang = 0.35;
+            const slopeLen = Math.hypot(w / 2 + overhang, roofH) + 0.1;
+            const slopeAngle = Math.atan2(roofH, w / 2);
+            const rLeft = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.22, depth + 0.4), roofMat);
+            rLeft.position.set(-w / 4 - 0.1, bodyH + roofH / 2, 0);
+            rLeft.rotation.z = slopeAngle;
+            const rRight = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.22, depth + 0.4), roofMat);
+            rRight.position.set(w / 4 + 0.1, bodyH + roofH / 2, 0);
+            rRight.rotation.z = -slopeAngle;
+            g.add(rLeft, rRight);
+
+            // Cerobong asap di sisi kiri atap
+            const chim = new THREE.Mesh(new THREE.BoxGeometry(0.55, roofH * 0.9, 0.55), pinkMat);
+            chim.position.set(-w * 0.3, bodyH + roofH * 0.55, -0.3);
+            const chimCap = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.25, 0.72), roofMat);
+            chimCap.position.set(-w * 0.3, bodyH + roofH * 1.0, -0.3);
+            g.add(chim, chimCap);
+
+            // Jendela bulat di loteng
+            const circR = Math.min(w, roofH) * 0.22;
+            const circRim = new THREE.Mesh(new THREE.CylinderGeometry(circR + 0.06, circR + 0.06, 0.08, 18), new THREE.MeshStandardMaterial({ color: frameDark }));
+            circRim.rotation.x = Math.PI / 2;
+            circRim.position.set(0, bodyH + roofH * 0.42, frontZ + 0.02);
+            const circGlass = new THREE.Mesh(new THREE.CylinderGeometry(circR, circR, 0.1, 18), winMat);
+            circGlass.rotation.x = Math.PI / 2;
+            circGlass.position.set(0, bodyH + roofH * 0.42, frontZ + 0.03);
+            g.add(circRim, circGlass);
+
+            // Jendela kotak di kiri + kotak bunga hijau
+            const winW = w * 0.36;
+            const winH = bodyH * 0.36;
+            const wFrame = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.14, winH + 0.14, 0.08), pinkMat);
+            wFrame.position.set(-w * 0.2, bodyH * 0.52, frontZ + 0.02);
+            const wGlass = new THREE.Mesh(new THREE.BoxGeometry(winW, winH, 0.1), winMat);
+            wGlass.position.set(-w * 0.2, bodyH * 0.52, frontZ + 0.03);
+            const wBox = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.18, 0.24, 0.28), roofMat);
+            wBox.position.set(-w * 0.2, bodyH * 0.31, frontZ + 0.12);
+            const wBush = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.08, 0.2, 0.24), bushMat);
+            wBush.position.set(-w * 0.2, bodyH * 0.44, frontZ + 0.12);
+            g.add(wFrame, wGlass, wBox, wBush);
+
+            // Pintu kayu kanan berbingkai pink
+            const dFrame = new THREE.Mesh(new THREE.BoxGeometry(w * 0.28, bodyH * 0.62, 0.08), pinkMat);
+            dFrame.position.set(w * 0.22, bodyH * 0.31, frontZ + 0.02);
+            const door = new THREE.Mesh(new THREE.BoxGeometry(w * 0.22, bodyH * 0.58, 0.1), new THREE.MeshStandardMaterial({ color: doorBrown }));
+            door.position.set(w * 0.22, bodyH * 0.29, frontZ + 0.03);
+            g.add(dFrame, door);
+
+            // Pot tanaman hijau di kiri rumah
+            const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.22, 0.36, 8), new THREE.MeshStandardMaterial({ color: 0x8d5524 }));
+            pot.position.set(-w / 2 - 0.38, 0.18, 0.4);
+            const bush = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 8), bushMat);
+            bush.position.set(-w / 2 - 0.38, 0.55, 0.4);
+            g.add(pot, bush);
+
+            if (isSafe) addSafeMarker(g, h);
+            return g;
+        }
+
+        function create3DMountain(w, h, depth, isSafe) {
+            const g = new THREE.Group();
+            const navyMat = new THREE.MeshStandardMaterial({ color: 0x264166, roughness: 0.9, flatShading: true });
+            const limeMat = new THREE.MeshStandardMaterial({ color: 0x99d959, roughness: 0.85, flatShading: true });
+            const oliveMat = new THREE.MeshStandardMaterial({ color: 0xc2e67c, roughness: 0.85, flatShading: true });
+            const brownMat = new THREE.MeshStandardMaterial({ color: 0xb99c82, roughness: 0.9, flatShading: true });
+            const darkSlopeMat = new THREE.MeshStandardMaterial({ color: 0x1e3554, roughness: 0.92, flatShading: true });
+
+            // Badan utama gunung (kerucut rendah segi banyak agar tajam & low-poly)
+            const baseR = w * 0.56;
+            const mainCone = new THREE.Mesh(new THREE.ConeGeometry(baseR, h, 5), navyMat);
+            mainCone.position.y = h / 2;
+            mainCone.rotation.y = Math.PI / 5;
+            mainCone.castShadow = true;
+            mainCone.receiveShadow = true;
+            g.add(mainCone);
+
+            // Sisi kanan berbayang biru tua tambahan
+            const rightShade = new THREE.Mesh(new THREE.ConeGeometry(baseR * 0.65, h * 0.92, 4), darkSlopeMat);
+            rightShade.position.set(w * 0.14, h * 0.46, 0.25);
+            rightShade.rotation.z = -0.18;
+            g.add(rightShade);
+
+            // Lapisan tebing cokelat muda di sisi kiri atas
+            const rockLeft = new THREE.Mesh(new THREE.ConeGeometry(baseR * 0.45, h * 0.72, 4), brownMat);
+            rockLeft.position.set(-w * 0.14, h * 0.36, 0.6);
+            rockLeft.rotation.z = 0.22;
+            g.add(rockLeft);
+
+            // Garis-garis hijau limau di sisi kiri (mirip gambar referensi)
+            const facets = [
+                { x: -w * 0.22, y: h * 0.24, s: 0.55, r: 0.38, m: limeMat },
+                { x: -w * 0.12, y: h * 0.44, s: 0.42, r: 0.34, m: oliveMat },
+                { x: -w * 0.05, y: h * 0.64, s: 0.28, r: 0.28, m: limeMat }
+            ];
+            facets.forEach(f => {
+                const slab = new THREE.Mesh(new THREE.BoxGeometry(w * f.s, h * 0.12, depth * 0.35), f.m);
+                slab.position.set(f.x, f.y, depth * 0.24);
+                slab.rotation.z = f.r;
+                slab.castShadow = true;
+                g.add(slab);
+            });
+
+            // Jika gunung evakuasi (Level 5), tambahkan puncak datar agar pemain bisa berdiri aman
+            if (isSafe) {
+                const topPad = new THREE.Mesh(
+                    new THREE.BoxGeometry(w * 0.85, 0.4, depth * 0.6),
+                    limeMat
+                );
+                topPad.position.y = h - 0.1;
+                topPad.receiveShadow = true;
+                g.add(topPad);
+                addSafeMarker(g, h + 0.1);
+            }
+            return g;
+        }
+
+        function create3DHouse2(w, h, isSafe) {
+            const g = new THREE.Group();
+            const wallColor = 0xf5e6d3;     // Krem hangat
+            const roofColor = 0xc5a880;     // Cokelat muda / tan
+            const porchRoofCol = 0xb57b70;  // Cokelat kemerahan kanopi
+            const trimWhite = 0xffffff;     // Bingkai putih jendela
+            const winBlue = 0xa5f3fc;       // Biru muda kaca
+            const doorBrown = 0x9b6a4c;     // Cokelat pintu kayu
+            const pillarTan = 0xcbb092;     // Pilar bawah
+            const bushGreen = 0x9fd08c;     // Semak hijau muda
+
+            const depth = 3.6;
+            const frontZ = depth / 2;
+            const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.85 });
+            const roofMat = new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.7 });
+            const porchMat = new THREE.MeshStandardMaterial({ color: porchRoofCol, roughness: 0.75 });
+            const whiteMat = new THREE.MeshStandardMaterial({ color: trimWhite, roughness: 0.5 });
+            const winMat = new THREE.MeshStandardMaterial({ color: winBlue, roughness: 0.18, metalness: 0.1 });
+            const bushMat = new THREE.MeshStandardMaterial({ color: bushGreen, roughness: 0.85 });
+
+            const bodyH = h * 0.72;
+            const roofH = h - bodyH;
+            const leftW = w * 0.52;
+            const rightW = w - leftW;
+            const leftX = -w / 2 + leftW / 2;
+            const rightX = w / 2 - rightW / 2;
+
+            // 1. Dinding utama kiri & kanan
+            const leftBody = new THREE.Mesh(new THREE.BoxGeometry(leftW, bodyH, depth), wallMat);
+            leftBody.position.set(leftX, bodyH / 2, 0);
+            leftBody.castShadow = true;
+            leftBody.receiveShadow = true;
+            g.add(leftBody);
+
+            const rightBody = new THREE.Mesh(new THREE.BoxGeometry(rightW, bodyH, depth * 0.92), wallMat);
+            rightBody.position.set(rightX, bodyH / 2, -0.15);
+            rightBody.castShadow = true;
+            rightBody.receiveShadow = true;
+            g.add(rightBody);
+
+            // 2. Atap segitiga (gable) sayap kiri
+            const gableShape = new THREE.Shape();
+            gableShape.moveTo(-leftW / 2, 0);
+            gableShape.lineTo(leftW / 2, 0);
+            gableShape.lineTo(0, roofH);
+            gableShape.closePath();
+            const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: depth, bevelEnabled: false });
+            gableGeo.translate(leftX, bodyH, -depth / 2);
+            const gable = new THREE.Mesh(gableGeo, wallMat);
+            gable.castShadow = true;
+            g.add(gable);
+
+            const overhang = 0.25;
+            const slopeLen = Math.hypot(leftW / 2 + overhang, roofH) + 0.1;
+            const slopeAngle = Math.atan2(roofH, leftW / 2);
+            const rLeft = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.2, depth + 0.35), roofMat);
+            rLeft.position.set(leftX - leftW / 4 - 0.06, bodyH + roofH / 2, 0);
+            rLeft.rotation.z = slopeAngle;
+            const rRight = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.2, depth + 0.35), roofMat);
+            rRight.position.set(leftX + leftW / 4 + 0.06, bodyH + roofH / 2, 0);
+            rRight.rotation.z = -slopeAngle;
+            g.add(rLeft, rRight);
+
+            // 3. Atap miring sayap kanan
+            const rightRoof = new THREE.Mesh(new THREE.BoxGeometry(rightW + 0.35, roofH * 0.85, depth * 0.98), roofMat);
+            rightRoof.position.set(rightX + 0.05, bodyH + roofH * 0.38, -0.15);
+            g.add(rightRoof);
+
+            // 4. Cerobong asap di tengah
+            const chim = new THREE.Mesh(new THREE.BoxGeometry(0.45, roofH * 0.95, 0.45), wallMat);
+            chim.position.set(0.05, bodyH + roofH * 0.68, -0.1);
+            const chimCap = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.22, 0.65), porchMat);
+            chimCap.position.set(0.05, bodyH + roofH * 1.15, -0.1);
+            g.add(chim, chimCap);
+
+            // 5. Jendela bulat di loteng kiri
+            const circleR = Math.min(leftW, roofH) * 0.22;
+            const circRim = new THREE.Mesh(new THREE.CylinderGeometry(circleR + 0.05, circleR + 0.05, 0.08, 18), whiteMat);
+            circRim.rotation.x = Math.PI / 2;
+            circRim.position.set(leftX, bodyH + roofH * 0.42, frontZ + 0.02);
+            const circGlass = new THREE.Mesh(new THREE.CylinderGeometry(circleR, circleR, 0.1, 18), winMat);
+            circGlass.rotation.x = Math.PI / 2;
+            circGlass.position.set(leftX, bodyH + roofH * 0.42, frontZ + 0.03);
+            g.add(circRim, circGlass);
+
+            // 6. Dua jendela kaca besar di sayap kiri (lantai 1 & lantai 2)
+            const lwW = leftW * 0.72;
+            const lwH = bodyH * 0.34;
+            [bodyH * 0.26, bodyH * 0.72].forEach(wy => {
+                const wf = new THREE.Mesh(new THREE.BoxGeometry(lwW + 0.16, lwH + 0.16, 0.08), whiteMat);
+                wf.position.set(leftX, wy, frontZ + 0.02);
+                const wg = new THREE.Mesh(new THREE.BoxGeometry(lwW, lwH, 0.1), winMat);
+                wg.position.set(leftX, wy, frontZ + 0.03);
+                g.add(wf, wg);
+            });
+
+            // 7. Jendela besar lantai 2 sayap kanan
+            const rwFrontZ = depth * 0.46 - 0.15;
+            const rwW = rightW * 0.76;
+            const rwH = bodyH * 0.34;
+            const rwf = new THREE.Mesh(new THREE.BoxGeometry(rwW + 0.16, rwH + 0.16, 0.08), whiteMat);
+            rwf.position.set(rightX, bodyH * 0.72, rwFrontZ + 0.02);
+            const rwg = new THREE.Mesh(new THREE.BoxGeometry(rwW, rwH, 0.1), winMat);
+            rwg.position.set(rightX, bodyH * 0.72, rwFrontZ + 0.03);
+            g.add(rwf, rwg);
+
+            // 8. Kanopi teras miring + 2 pilar + tangga + pintu kayu
+            const canopy = new THREE.Mesh(new THREE.BoxGeometry(rightW * 0.96, 0.18, 1.3), porchMat);
+            canopy.position.set(rightX, bodyH * 0.46, rwFrontZ + 0.55);
+            canopy.rotation.z = -0.18;
+            g.add(canopy);
+
+            const step = new THREE.Mesh(new THREE.BoxGeometry(rightW * 0.92, 0.28, 1.15), new THREE.MeshStandardMaterial({ color: pillarTan }));
+            step.position.set(rightX, 0.14, rwFrontZ + 0.5);
+            g.add(step);
+
+            [-rightW * 0.32, rightW * 0.32].forEach(px => {
+                const pLow = new THREE.Mesh(new THREE.BoxGeometry(0.24, bodyH * 0.2, 0.24), new THREE.MeshStandardMaterial({ color: pillarTan }));
+                pLow.position.set(rightX + px, bodyH * 0.1 + 0.14, rwFrontZ + 0.92);
+                const pTop = new THREE.Mesh(new THREE.BoxGeometry(0.14, bodyH * 0.24, 0.14), whiteMat);
+                pTop.position.set(rightX + px, bodyH * 0.32, rwFrontZ + 0.92);
+                g.add(pLow, pTop);
+
+                // Pot tanaman gantung kecil
+                const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.1, 0.16, 8), new THREE.MeshStandardMaterial({ color: 0x8c5a44 }));
+                pot.position.set(rightX + px, bodyH * 0.36, rwFrontZ + 1.05);
+                const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), bushMat);
+                leaf.position.set(rightX + px, bodyH * 0.44, rwFrontZ + 1.05);
+                g.add(pot, leaf);
+            });
+
+            const door = new THREE.Mesh(new THREE.BoxGeometry(rightW * 0.34, bodyH * 0.34, 0.1), new THREE.MeshStandardMaterial({ color: doorBrown }));
+            door.position.set(rightX - 0.1, bodyH * 0.17 + 0.22, rwFrontZ + 0.03);
+            g.add(door);
+
+            // 9. Semak hijau di kiri dan kanan bawah rumah
+            [[-w / 2 - 0.45, 0.55, 0.65], [-w / 2 - 0.1, 0.45, 0.52], [-w / 2 - 0.85, 0.38, 0.44], [w / 2 + 0.25, 0.38, 0.45]].forEach(([bx, by, r]) => {
+                const bush = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 8), bushMat);
+                bush.position.set(bx, by, 0.6);
+                g.add(bush);
+            });
+
+            if (isSafe) addSafeMarker(g, h);
+            return g;
+        }
+
+        function create3DBuilding(w, h, isSafe) {
+            const g = new THREE.Group();
+            const depth = 4.2;
+            const frontZ = depth / 2;
+
+            // Palet warna sesuai gambar gedung lucu
+            const wallColor = 0xe5e3d8;      // Beton krem/abu terang
+            const trimColor = 0xbab7aa;      // Lis / cornice abu-abu hangat
+            const darkFrame = 0x262926;      // Bingkai jendela gelap
+            const glassDark = 0x3b4d47;      // Kaca hijau gelap
+            const glowYellow = 0xfef08a;     // Cahaya lampu kuning dalam
+            const blushPink = 0xe57373;      // Pipi merona pink
+            const signYellow = 0xeab308;     // Papan nama kuning
+            const potBrown = 0x9a4e32;       // Pot terakota
+            const bushGreen = 0x6b8e4e;      // Daun hijau
+
+            const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.8 });
+            const trimMat = new THREE.MeshStandardMaterial({ color: trimColor, roughness: 0.75 });
+            const darkMat = new THREE.MeshStandardMaterial({ color: darkFrame, roughness: 0.6 });
+            const glassMat = new THREE.MeshStandardMaterial({ color: glassDark, roughness: 0.25, metalness: 0.35 });
+            const glowMat = new THREE.MeshBasicMaterial({ color: glowYellow, transparent: true, opacity: 0.65 });
+            const bushMat = new THREE.MeshStandardMaterial({ color: bushGreen, roughness: 0.85 });
+
+            // 1. Alas trotoar beton
+            const base = new THREE.Mesh(new THREE.BoxGeometry(w + 1.3, 0.26, depth + 1.2), trimMat);
+            base.position.y = 0.13;
+            base.receiveShadow = true;
+            g.add(base);
+
+            // 2. Bodi utama gedung
+            const bodyH = h * 0.84;
+            const tower = new THREE.Mesh(new THREE.BoxGeometry(w, bodyH, depth), wallMat);
+            tower.position.y = bodyH / 2 + 0.2;
+            tower.castShadow = true;
+            tower.receiveShadow = true;
+            g.add(tower);
+
+            // 3. Cornice / lis horizontal bertingkat di bawah wajah & atas wajah
+            const faceH = bodyH * 0.28;
+            const faceBottomY = bodyH * 0.72 + 0.2;
+
+            [faceBottomY, bodyH + 0.2].forEach(ly => {
+                const cornice = new THREE.Mesh(new THREE.BoxGeometry(w + 0.38, 0.24, depth + 0.38), trimMat);
+                cornice.position.y = ly;
+                cornice.castShadow = true;
+                g.add(cornice);
+            });
+
+            // 4. Struktur atap bertingkat (penthouse)
+            const roofH = h - bodyH - 0.2;
+            const roofTier1 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, roofH * 0.55, depth * 0.9), trimMat);
+            roofTier1.position.y = bodyH + 0.2 + (roofH * 0.55) / 2;
+            g.add(roofTier1);
+
+            const roofTier2 = new THREE.Mesh(new THREE.BoxGeometry(w * 0.82, roofH * 0.45, depth * 0.8), wallMat);
+            roofTier2.position.y = bodyH + 0.2 + roofH * 0.55 + (roofH * 0.45) / 2;
+            g.add(roofTier2);
+
+            // Ventilasi gelap di atap
+            for (let i = -1; i <= 1; i++) {
+                const vent = new THREE.Mesh(new THREE.BoxGeometry(w * 0.18, roofH * 0.3, depth * 0.93), darkMat);
+                vent.position.set(i * w * 0.26, bodyH + 0.2 + roofH * 0.35, 0);
+                g.add(vent);
+            }
+
+            // 5. Wajah Tersenyum Lucu (Canvas Texture agar tajam & rapi)
+            const faceCanvas = document.createElement('canvas');
+            faceCanvas.width = 512;
+            faceCanvas.height = 192;
+            const fctx = faceCanvas.getContext('2d');
+            fctx.fillStyle = '#e5e3d8';
+            fctx.fillRect(0, 0, 512, 192);
+
+            // Mata melengkung senang (^  ^)
+            fctx.strokeStyle = '#1f2937';
+            fctx.lineWidth = 16;
+            fctx.lineCap = 'round';
+            fctx.beginPath();
+            fctx.arc(145, 92, 28, Math.PI * 1.15, Math.PI * 1.85);
+            fctx.stroke();
+            fctx.beginPath();
+            fctx.arc(367, 92, 28, Math.PI * 1.15, Math.PI * 1.85);
+            fctx.stroke();
+
+            // Pipi merona pink
+            fctx.fillStyle = '#e57373';
+            fctx.beginPath();
+            fctx.ellipse(108, 132, 34, 24, 0, 0, Math.PI * 2);
+            fctx.fill();
+            fctx.beginPath();
+            fctx.ellipse(404, 132, 34, 24, 0, 0, Math.PI * 2);
+            fctx.fill();
+
+            // Mulut terbuka tersenyum + lidah pink
+            fctx.fillStyle = '#1f2937';
+            fctx.beginPath();
+            fctx.arc(256, 86, 62, 0.1 * Math.PI, 0.9 * Math.PI);
+            fctx.closePath();
+            fctx.fill();
+
+            fctx.fillStyle = '#e57373';
+            fctx.beginPath();
+            fctx.ellipse(256, 136, 36, 18, 0, 0, Math.PI * 2);
+            fctx.fill();
+
+            const faceTex = new THREE.CanvasTexture(faceCanvas);
+            const facePlate = new THREE.Mesh(
+                new THREE.PlaneGeometry(w * 0.92, faceH * 0.88),
+                new THREE.MeshBasicMaterial({ map: faceTex })
+            );
+            facePlate.position.set(0, faceBottomY + faceH * 0.48, frontZ + 0.03);
+            g.add(facePlate);
+
+            // 6. Dua lantai jendela kaca besar dengan cahaya kuning hangat
+            const winW = w * 0.56;
+            const winH = bodyH * 0.2;
+            const winLevels = [bodyH * 0.32 + 0.2, bodyH * 0.56 + 0.2];
+            winLevels.forEach(wy => {
+                const frame = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.18, winH + 0.16, 0.12), darkMat);
+                frame.position.set(0, wy, frontZ + 0.02);
+                const glass = new THREE.Mesh(new THREE.BoxGeometry(winW, winH, 0.14), glassMat);
+                glass.position.set(0, wy, frontZ + 0.03);
+                g.add(frame, glass);
+
+                // Lampu kuning di bagian dalam kaca
+                [-winW * 0.24, winW * 0.24].forEach(ox => {
+                    const lamp = new THREE.Mesh(new THREE.BoxGeometry(winW * 0.22, winH * 0.35, 0.15), glowMat);
+                    lamp.position.set(ox, wy - winH * 0.18, frontZ + 0.035);
+                    g.add(lamp);
+                });
+
+                // Garis bingkai jendela (mullions)
+                const hBar = new THREE.Mesh(new THREE.BoxGeometry(winW, 0.07, 0.16), darkMat);
+                hBar.position.set(0, wy, frontZ + 0.04);
+                g.add(hBar);
+                [-winW * 0.18, winW * 0.18].forEach(ox => {
+                    const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.07, winH, 0.16), darkMat);
+                    vBar.position.set(ox, wy, frontZ + 0.04);
+                    g.add(vBar);
+                });
+            });
+
+            // 7. Papan nama kuning kecil di atas pintu masuk
+            const sign = new THREE.Mesh(
+                new THREE.BoxGeometry(winW * 0.62, 0.24, 0.16),
+                new THREE.MeshStandardMaterial({ color: signYellow, roughness: 0.4 })
+            );
+            sign.position.set(0, bodyH * 0.2 + 0.2, frontZ + 0.08);
+            g.add(sign);
+
+            // 8. Pintu masuk ganda kaca di lantai dasar + kanopi
+            const doorW = winW * 0.58;
+            const doorH = bodyH * 0.16;
+            const canopy = new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.5, 0.16, 0.55), darkMat);
+            canopy.position.set(0, doorH + 0.35, frontZ + 0.22);
+            const door = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, 0.12), glassMat);
+            door.position.set(0, doorH / 2 + 0.24, frontZ + 0.03);
+            const doorDiv = new THREE.Mesh(new THREE.BoxGeometry(0.08, doorH, 0.15), darkMat);
+            doorDiv.position.set(0, doorH / 2 + 0.24, frontZ + 0.04);
+            g.add(canopy, door, doorDiv);
+
+            // 9. Pot tanaman hijau bulat di kiri & kanan pintu
+            [-w * 0.32, -w * 0.19, w * 0.22, w * 0.35].forEach((px, idx) => {
+                const isBig = idx === 3;
+                const pot = new THREE.Mesh(
+                    new THREE.CylinderGeometry(isBig ? 0.32 : 0.22, isBig ? 0.26 : 0.17, isBig ? 0.36 : 0.28, 10),
+                    new THREE.MeshStandardMaterial({ color: potBrown, roughness: 0.85 })
+                );
+                pot.position.set(px, 0.26 + (isBig ? 0.18 : 0.14), frontZ + 0.28);
+                const bush = new THREE.Mesh(new THREE.SphereGeometry(isBig ? 0.36 : 0.24, 10, 10), bushMat);
+                bush.position.set(px, 0.26 + (isBig ? 0.56 : 0.42), frontZ + 0.28);
+                g.add(pot, bush);
+            });
+
+            // 10. Papan rambu kuning vertikal di samping kanan
+            const sideSign = new THREE.Mesh(
+                new THREE.BoxGeometry(0.32, 1.35, 0.18),
+                new THREE.MeshStandardMaterial({ color: signYellow, roughness: 0.45 })
+            );
+            sideSign.position.set(w / 2 + 0.36, 0.92, frontZ - 0.5);
+            g.add(sideSign);
+
+            if (isSafe) addSafeMarker(g, h);
+            return g;
+        }
+
+        function create3DPalmTree(x, z) {
+            const g = new THREE.Group();
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.16, 0.26, 4.2, 8),
+                new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
+            );
+            trunk.position.y = 2.1;
+            trunk.castShadow = true;
+            g.add(trunk);
+
+            const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.75 });
+            for (let i = 0; i < 6; i++) {
+                const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.08, 2.2), leafMat);
+                leaf.position.y = 4.2;
+                leaf.rotation.y = (i / 6) * Math.PI * 2;
+                leaf.rotation.x = 0.45;
+                g.add(leaf);
+            }
+            g.position.set(x, 0, z);
+            return g;
+        }
+
+        function create3DCone(w, h) {
+            const g = new THREE.Group();
+            const orangeMat = new THREE.MeshStandardMaterial({
+                color: 0xff5a1f,
+                roughness: 0.25,
+                metalness: 0.08
+            });
+            const baseMat = new THREE.MeshStandardMaterial({
+                color: 0xf94d14,
+                roughness: 0.3,
+                metalness: 0.05
+            });
+
+            // Alas persegi traffic cone
+            const baseW = Math.min(w * 0.9, 1.35);
+            const baseH = Math.max(0.12, h * 0.11);
+            const base = new THREE.Mesh(
+                new THREE.BoxGeometry(baseW, baseH, baseW),
+                baseMat
+            );
+            base.position.y = baseH / 2;
+            base.castShadow = true;
+            base.receiveShadow = true;
+            g.add(base);
+
+            // Badan kerucut oranye mengilap dengan ujung tumpul
+            const coneH = h - baseH;
+            const bottomR = baseW * 0.34;
+            const topR = baseW * 0.11;
+            const cone = new THREE.Mesh(
+                new THREE.CylinderGeometry(topR, bottomR, coneH, 24),
+                orangeMat
+            );
+            cone.position.y = baseH + coneH / 2;
+            cone.castShadow = true;
+            cone.receiveShadow = true;
+            g.add(cone);
+
+            // Tutup bulat kecil di puncak cone
+            const cap = new THREE.Mesh(
+                new THREE.CylinderGeometry(topR * 0.92, topR, 0.04, 20),
+                orangeMat
+            );
+            cap.position.y = h;
+            g.add(cap);
+
+            return g;
+        }
+
+        function addSafeMarker(parentGroup, topY) {
+            const pad = new THREE.Mesh(
+                new THREE.BoxGeometry(2.6, 0.12, 2.6),
+                new THREE.MeshBasicMaterial({ color: 0x10b981 })
+            );
+            pad.position.y = topY + 0.06;
+            parentGroup.add(pad);
+
+            const pole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.06, 0.06, 2.2, 8),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0 })
+            );
+            pole.position.set(0.9, topY + 1.1, -0.9);
+            parentGroup.add(pole);
+
+            const flag = new THREE.Mesh(
+                new THREE.BoxGeometry(1.1, 0.65, 0.1),
+                new THREE.MeshBasicMaterial({ color: 0x22c55e })
+            );
+            flag.position.set(1.4, topY + 1.85, -0.9);
+            parentGroup.add(flag);
+        }
+
+        function rebuild3DLevel(idx) {
+            if (!worldGroup) return;
+            while (worldGroup.children.length > 0) {
+                worldGroup.remove(worldGroup.children[0]);
+            }
+
+            // Palm trees along the beach
+            for (let x = 2; x < worldWidth; x += 9.5) {
+                worldGroup.add(create3DPalmTree(x, -4.5));
+            }
+
+            platforms.forEach((p, i) => {
+                let mesh;
+                const cx = p.x + p.w / 2;
+                if (p.type === 'car') {
+                    mesh = create3DCar(p.w, p.h, p.safe ? 0x10b981 : (i % 2 === 0 ? 0xef4444 : 0x3b82f6), p.safe);
+                } else if (p.type === 'house1') {
+                    mesh = create3DHouse(p.w, p.h, 1, p.safe);
+                } else if (p.type === 'house2') {
+                    mesh = create3DHouse2(p.w, p.h, p.safe);
+                } else if (p.type === 'building') {
+                    mesh = create3DBuilding(p.w, p.h, p.safe);
+                } else if (p.type === 'mountain') {
+                    mesh = create3DMountain(p.w, p.h, 6.2, p.safe);
+                } else if (p.type === 'rock') {
+                    mesh = new THREE.Mesh(
+                        new THREE.BoxGeometry(p.w, p.h, 3.2),
+                        new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.95, flatShading: true })
+                    );
+                    mesh.position.y = p.h / 2;
+                    mesh.castShadow = true;
+                } else if (p.type === 'crate') {
+                    mesh = create3DCone(p.w, p.h);
+                } else {
+                    const col = p.type === 'log' ? 0x78350f : 0x94a3b8;
+                    mesh = new THREE.Mesh(
+                        new THREE.BoxGeometry(p.w, p.h, 2.4),
+                        new THREE.MeshStandardMaterial({ color: col, roughness: 0.85 })
+                    );
+                    mesh.position.y = p.h / 2;
+                    mesh.castShadow = true;
+                    mesh.receiveShadow = true;
+                }
+                mesh.position.x = cx;
+                worldGroup.add(mesh);
+            });
+        }
+
+        function build3DAftermath() {
+            // Overturned damaged car
+            const wreckedCar = create3DCar(3.8, 1.8, 0x64748b, false);
+            wreckedCar.position.set(8.5, 0.7, 1.2);
+            wreckedCar.rotation.z = 2.65;
+            wreckedCar.rotation.y = 0.4;
+            aftermathGroup.add(wreckedCar);
+
+            // Damaged leaning house
+            const wreckedHouse = create3DHouse(4.6, 3.2, 1, false);
+            wreckedHouse.position.set(14.5, -0.35, -1.8);
+            wreckedHouse.rotation.z = -0.22;
+            wreckedHouse.rotation.y = -0.18;
+            aftermathGroup.add(wreckedHouse);
+
+            // Scattered debris logs/crates
+            const debrisMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.95 });
+            for (let i = 0; i < 14; i++) {
+                const d = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.6 + (i % 3) * 0.4, 0.35, 0.5 + (i % 2) * 0.5),
+                    debrisMat
+                );
+                d.position.set(2 + i * 1.4, 0.18, (i % 3 - 1) * 1.8);
+                d.rotation.set(Math.random() * 0.4, Math.random() * 2, Math.random() * 0.4);
+                aftermathGroup.add(d);
+            }
+        }
+
+        function build3DConfetti() {
+            const colors = [0xef4444, 0xf59e0b, 0x22c55e, 0x38bdf8, 0xa855f7, 0xfde047];
+            for (let i = 0; i < 80; i++) {
+                const c = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.28, 0.28, 0.04),
+                    new THREE.MeshBasicMaterial({ color: colors[i % colors.length], side: THREE.DoubleSide })
+                );
+                c.position.set(Math.random() * 24 - 2, Math.random() * 14, Math.random() * 8 - 3);
+                c.userData = { vy: 2.2 + Math.random() * 2.5, rot: 2 + Math.random() * 3 };
+                confettiGroup.add(c);
+            }
+        }
+
+        function applyPlayerAppearance() {
+            if (!use3D || !playerRig) return;
+            const isFemale = playerProfile.gender === 'Perempuan';
+            if (isFemale) {
+                // Perempuan (kanan): kaos hijau limau, celana pendek oranye, sepatu merah, rambut panjang + cepol
+                playerRig.shirtMat.color.setHex(0x84cc16);
+                playerRig.pantsMat.color.setHex(0xf97316);
+                playerRig.legLLowerMat.color.setHex(0xfde2c8);
+                playerRig.shoeMat.color.setHex(0xef4444);
+                playerRig.boyHair.visible = false;
+                playerRig.boyDetails.visible = false;
+                playerRig.girlHair.visible = true;
+            } else {
+                // Laki-Laki (kiri): kemeja biru muda, celana denim biru, sepatu abu-abu tua, rambut cokelat rapi
+                playerRig.shirtMat.color.setHex(0x60a5fa);
+                playerRig.pantsMat.color.setHex(0x3b6ea5);
+                playerRig.legLLowerMat.color.setHex(0x3b6ea5);
+                playerRig.shoeMat.color.setHex(0x4b5563);
+                playerRig.boyHair.visible = true;
+                playerRig.boyDetails.visible = true;
+                playerRig.girlHair.visible = false;
+            }
+        }
+
+        /* =========================================================
+           4. LEVEL BUILDING & RESET
+           ========================================================= */
+        function buildLevel(idx) {
+            const lvl = LEVELS[idx];
+            worldWidth = lvl.worldWidth;
+            warningTimer = lvl.warningTime;
+            waveHeight = lvl.waveHeight;
+            waveSpeed = lvl.waveSpeed;
+            waveX = -22;
+            oceanRecede = 0;
+            cameraX = Math.max(4, player.x + 2);
+            screenShake = 0;
+
+            player.x = 2.5;
+            player.y = 0;
+            player.vx = 0;
+            player.vy = 0;
+            player.grounded = true;
+            player.facing = 1;
+            player.inWater = false;
+            player.tired = false;
+
+            platforms = lvl.build();
+            safeZone = platforms.find(p => p.safe) || platforms[platforms.length - 1];
+
+            if (use3D) {
+                worldGroup.visible = true;
+                aftermathGroup.visible = false;
+                confettiGroup.visible = false;
+                waveMesh.visible = false;
+                waveMesh.scale.y = waveHeight;
+                rebuild3DLevel(idx);
+            }
+            updateHUD();
+        }
+
+        function startLevel(idx) {
+            sound.init();
+            sound.stopSiren();
+            sound.stopWaveRumble();
+            sound.stopHappyMusic();
+            hideAllOverlays();
+
+            currentLevelIndex = idx;
+            calmTimer = 5;
+            gameState = 'CALM';
+            buildLevel(idx);
+
+            document.getElementById('hud').classList.remove('hidden');
+            document.getElementById('controls').classList.remove('hidden');
+            document.getElementById('safe-indicator').classList.remove('hidden');
+            document.getElementById('warning-banner').classList.add('hidden');
+            document.getElementById('hud-timer-pill').innerHTML = `🌤️ <span id="hud-timer">${Math.ceil(calmTimer)}s</span>`;
+
+            sound.startHappyMusic();
+            updateHUD();
+        }
+
+        /* =========================================================
+           5. UI & INPUT HANDLERS
+           ========================================================= */
+        function hideAllOverlays() {
+            document.querySelectorAll('.overlay').forEach(el => el.classList.add('hidden'));
+        }
+        function closeModals() {
+            document.getElementById('modal-howto').classList.add('hidden');
+            document.getElementById('modal-about').classList.add('hidden');
+        }
+        function updateHUD() {
+            document.getElementById('hud-level').textContent = `LEVEL ${currentLevelIndex + 1}/5`;
+            document.getElementById('hud-player-name').textContent = playerProfile.name || 'Pemain';
+            document.getElementById('hud-hearts').textContent = '❤️'.repeat(Math.max(0, lives)) + '🖤'.repeat(Math.max(0, 2 - lives));
+            document.getElementById('hud-score').textContent = score;
+            const timerEl = document.getElementById('hud-timer');
+            if (timerEl) {
+                timerEl.textContent = Math.max(0, Math.ceil(gameState === 'CALM' ? calmTimer : warningTimer)) + 's';
+            }
+        }
+
+        function openProfileModal() {
+            sound.init();
+            hideAllOverlays();
+            document.getElementById('profile-error').classList.add('hidden');
+            document.getElementById('profile-screen').classList.remove('hidden');
+        }
+
+        function startNewGame() {
+            sound.init();
+            currentLevelIndex = 0;
+            lives = 2;
+            score = 0;
+            applyPlayerAppearance();
+            startLevel(currentLevelIndex);
+        }
+
+        function returnToLobby() {
+            sound.stopSiren();
+            sound.stopWaveRumble();
+            sound.stopHappyMusic();
+            hideAllOverlays();
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('controls').classList.add('hidden');
+            document.getElementById('warning-banner').classList.add('hidden');
+            document.getElementById('safe-indicator').classList.add('hidden');
+            gameState = 'MENU';
+            if (use3D) {
+                worldGroup.visible = true;
+                aftermathGroup.visible = false;
+                confettiGroup.visible = false;
+                waveMesh.visible = false;
+                rebuild3DLevel(0);
+            }
+            document.getElementById('menu-screen').classList.remove('hidden');
+        }
+        document.getElementById('btn-start').addEventListener('click', openProfileModal);
+        document.getElementById('btn-howto').addEventListener('click', () => document.getElementById('modal-howto').classList.remove('hidden'));
+        document.getElementById('btn-about').addEventListener('click', () => document.getElementById('modal-about').classList.remove('hidden'));
+        document.getElementById('btn-lobby-history').addEventListener('click', () => {
+            renderPlayerHistory();
+            document.getElementById('modal-history').classList.remove('hidden');
+        });
+        document.getElementById('btn-open-history').addEventListener('click', () => {
+            renderPlayerHistory();
+            document.getElementById('modal-history').classList.remove('hidden');
+        });
+        document.getElementById('btn-close-history').addEventListener('click', () => {
+            document.getElementById('modal-history').classList.add('hidden');
+        });
+        document.getElementById('btn-back-menu').addEventListener('click', () => {
+            hideAllOverlays();
+            document.getElementById('menu-screen').classList.remove('hidden');
+        });
+
+        // Age selection
+        document.querySelectorAll('#age-options .option-card').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('#age-options .option-card').forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                playerProfile.ageGroup = btn.dataset.value;
+            });
+        });
+
+        // Gender selection
+        document.querySelectorAll('#gender-options .option-card').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('#gender-options .option-card').forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                playerProfile.gender = btn.dataset.value;
+                applyPlayerAppearance();
+            });
+        });
+
+        // Validate & submit profile
+        document.getElementById('btn-confirm-profile').addEventListener('click', () => {
+            const nameVal = document.getElementById('input-player-name').value.trim();
+            const errBox = document.getElementById('profile-error');
+
+            if (!nameVal) {
+                errBox.textContent = '⚠️ Nama wajib diisi sebelum mulai bermain!';
+                errBox.classList.remove('hidden');
+                return;
+            }
+            if (!playerProfile.ageGroup) {
+                errBox.textContent = '⚠️ Silakan pilih kategori Usia (Remaja / Dewasa Muda / Dewasa)!';
+                errBox.classList.remove('hidden');
+                return;
+            }
+            if (!playerProfile.gender) {
+                errBox.textContent = '⚠️ Silakan pilih Jenis Kelamin (Laki-Laki / Perempuan)!';
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            playerProfile.name = nameVal;
+            errBox.classList.add('hidden');
+            savePlayerToHistory(playerProfile, 1, 0, 'Mulai Bermain');
+            startNewGame();
+        });
+
+        document.getElementById('btn-next-level').addEventListener('click', () => {
+            currentLevelIndex++;
+            lives = 2;
+            startLevel(currentLevelIndex);
+        });
+        document.getElementById('btn-retry-level').addEventListener('click', () => startLevel(currentLevelIndex));
+        function submitGameOverFeedback(callback) {
+            const val = document.getElementById('go-feedback').value.trim();
+            const err = document.getElementById('go-feedback-error');
+            if (!val) {
+                err.classList.remove('hidden');
+                return;
+            }
+            err.classList.add('hidden');
+            updateLatestFeedback(val);
+            document.getElementById('go-feedback').value = '';
+            callback();
+        }
+        document.getElementById('btn-restart-all').addEventListener('click', () => submitGameOverFeedback(startNewGame));
+        document.getElementById('btn-go-lobby').addEventListener('click', () => submitGameOverFeedback(returnToLobby));
+        document.getElementById('btn-play-again').addEventListener('click', () => {
+            const val = document.getElementById('vic-feedback').value.trim();
+            const err = document.getElementById('vic-feedback-error');
+            if (!val) {
+                err.classList.remove('hidden');
+                return;
+            }
+            err.classList.add('hidden');
+            updateLatestFeedback(val);
+            document.getElementById('vic-feedback').value = '';
+            returnToLobby();
+        });
+
+        // Keyboard controls
+        window.addEventListener('keydown', e => {
+            // Izinkan mengetik spasi/huruf di dalam input teks
+            if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                e.preventDefault();
+                triggerJump();
+            }
+        });
+        window.addEventListener('keyup', e => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+        });
+
+        function triggerJump() {
+            sound.init();
+            if ((gameState === 'CALM' || gameState === 'PLAYING' || gameState === 'WAVE') && player.grounded && !player.inWater) {
+                player.vy = player.jumpPower;
+                player.grounded = false;
+                sound.playJump();
+            }
+        }
+
+        // Virtual Jump Button
+        const jumpBtn = document.getElementById('jump-btn');
+        jumpBtn.addEventListener('touchstart', e => { e.preventDefault(); jumpBtn.classList.add('active'); triggerJump(); }, { passive: false });
+        jumpBtn.addEventListener('touchend', e => { e.preventDefault(); jumpBtn.classList.remove('active'); }, { passive: false });
+        jumpBtn.addEventListener('mousedown', e => { e.preventDefault(); jumpBtn.classList.add('active'); triggerJump(); });
+        window.addEventListener('mouseup', () => jumpBtn.classList.remove('active'));
+
+        // Virtual Analog Joystick
+        const joyZone = document.getElementById('joystick-zone');
+        const joyKnob = document.getElementById('joystick-knob');
+        let joyTouchId = null, joyCenterX = 0, joyMouseDown = false;
+
+        function updateJoystick(clientX) {
+            const maxDist = joyZone.clientWidth * 0.34;
+            let dx = Math.max(-maxDist, Math.min(maxDist, clientX - joyCenterX));
+            joyKnob.style.transform = `translate(${dx}px, 0px)`;
+            joyValue = Math.abs(dx / maxDist) < 0.12 ? 0 : dx / maxDist;
+        }
+        function resetJoystick() {
+            joyTouchId = null; joyValue = 0;
+            joyKnob.style.transform = 'translate(0px, 0px)';
+        }
+
+        joyZone.addEventListener('touchstart', e => {
+            e.preventDefault(); sound.init();
+            const t = e.changedTouches[0];
+            joyTouchId = t.identifier;
+            const r = joyZone.getBoundingClientRect();
+            joyCenterX = r.left + r.width / 2;
+            updateJoystick(t.clientX);
+        }, { passive: false });
+        joyZone.addEventListener('touchmove', e => {
+            e.preventDefault();
+            for (const t of e.changedTouches) {
+                if (t.identifier === joyTouchId) updateJoystick(t.clientX);
+            }
+        }, { passive: false });
+        joyZone.addEventListener('touchend', e => {
+            for (const t of e.changedTouches) {
+                if (t.identifier === joyTouchId) resetJoystick();
+            }
+        });
+        joyZone.addEventListener('touchcancel', resetJoystick);
+        joyZone.addEventListener('mousedown', e => {
+            joyMouseDown = true;
+            const r = joyZone.getBoundingClientRect();
+            joyCenterX = r.left + r.width / 2;
+            updateJoystick(e.clientX);
+        });
+        window.addEventListener('mousemove', e => { if (joyMouseDown) updateJoystick(e.clientX); });
+        window.addEventListener('mouseup', () => { if (joyMouseDown) { joyMouseDown = false; resetJoystick(); } });
+
+        function spawn2DConfetti() {
+            confetti2D = [];
+            const colors = ['#ef4444', '#f59e0b', '#22c55e', '#38bdf8', '#a855f7', '#fde047'];
+            for (let i = 0; i < 90; i++) {
+                confetti2D.push({
+                    x: Math.random() * window.innerWidth,
+                    y: Math.random() * -window.innerHeight,
+                    vy: 100 + Math.random() * 140,
+                    color: colors[i % colors.length]
+                });
+            }
+        }
+
+        /* =========================================================
+           6. GAME LOOP, PHYSICS & RENDERING
+           ========================================================= */
+        function resizeAll() {
+            const w = window.innerWidth || 800;
+            const h = window.innerHeight || 600;
+            if (use3D && renderer && camera) {
+                camera.aspect = w / h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h, false);
+            } else {
+                fbCanvas.width = w;
+                fbCanvas.height = h;
+            }
+        }
+        window.addEventListener('resize', resizeAll);
+
+        let lastTime = performance.now();
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min(0.05, (now - lastTime) / 1000);
+            lastTime = now;
+            animTime += dt;
+
+            updateGame(dt);
+            if (use3D) render3D(dt);
+            else render2DFallback(dt);
+        }
+
+        function updateGame(dt) {
+            if (gameState !== 'CALM' && gameState !== 'PLAYING' && gameState !== 'WAVE') return;
+
+            let moveDir = joyValue;
+            if (keys.left) moveDir = -1;
+            if (keys.right) moveDir = 1;
+
+            if (!player.inWater) {
+                player.vx = moveDir * player.speed;
+                if (moveDir !== 0) {
+                    player.facing = moveDir > 0 ? 1 : -1;
+                    player.walkCycle += dt * 11 * Math.abs(moveDir);
+                } else {
+                    player.walkCycle = 0;
+                }
+            } else {
+                player.vx = waveSpeed * 0.85;
+                player.vy = 1.5;
+            }
+
+            // Horizontal move & collision
+            const prevX = player.x;
+            player.x = Math.max(0.8, Math.min(worldWidth - 1.2, player.x + player.vx * dt));
+            for (const p of platforms) {
+                if (player.x + 0.45 > p.x && player.x - 0.45 < p.x + p.w && player.y < p.h - 0.22) {
+                    player.x = prevX;
+                }
+            }
+
+            // Vertical move & collision
+            const wasGrounded = player.grounded;
+            player.vy -= GRAVITY * dt;
+            player.y += player.vy * dt;
+            player.grounded = false;
+
+            let floorY = 0;
+            for (const p of platforms) {
+                if (player.x + 0.4 > p.x && player.x - 0.4 < p.x + p.w) {
+                    if (player.y >= p.h - 0.35 && player.vy <= 0) {
+                        floorY = Math.max(floorY, p.h);
+                    }
+                }
+            }
+            if (player.y <= floorY) {
+                player.y = floorY;
+                player.vy = 0;
+                player.grounded = true;
+                if (!wasGrounded) sound.playLand();
+            }
+
+            // Smooth camera
+            const targetCam = Math.max(4, Math.min(worldWidth - 6, player.x + 2));
+            cameraX += (targetCam - cameraX) * Math.min(1, dt * 6);
+
+            // Safe zone distance
+            const distM = Math.max(0, Math.round(safeZone.x - player.x));
+            const ind = document.getElementById('safe-indicator');
+            if (distM === 0 && player.y >= safeZone.h - 0.2) {
+                ind.textContent = '✅ DI ZONA AMAN!';
+                ind.style.background = 'rgba(16, 185, 129, 0.95)';
+            } else {
+                ind.textContent = `ZONA AMAN: ${distM}m ➡️`;
+                ind.style.background = 'rgba(2, 132, 199, 0.92)';
+            }
+
+            // Phase 1: 5s Calm intro
+            if (gameState === 'CALM') {
+                calmTimer -= dt;
+                screenShake = 0;
+                updateHUD();
+                if (calmTimer <= 0) {
+                    gameState = 'PLAYING';
+                    sound.stopHappyMusic();
+                    sound.playEarthquake();
+                    sound.startSiren();
+                    document.getElementById('hud-timer-pill').innerHTML = `⏱️ <span id="hud-timer">${Math.ceil(warningTimer)}s</span>`;
+                    const wb = document.getElementById('warning-banner');
+                    wb.textContent = '🚨 GEMPA DI LAUT TERDETEKSI! PERINGATAN TSUNAMI!';
+                    wb.classList.remove('hidden');
+                }
+            }
+
+            // Phase 2: Warning Countdown
+            if (gameState === 'PLAYING') {
+                warningTimer -= dt;
+                screenShake = Math.sin(animTime * 28) * (warningTimer < 5 ? 0.22 : 0.08);
+                // Air laut perlahan surut ke kiri hingga menghilang selama fase peringatan
+                const lvlWarn = LEVELS[currentLevelIndex].warningTime || 14;
+                oceanRecede = Math.min(1, 1 - (warningTimer / lvlWarn));
+                updateHUD();
+                if (warningTimer <= 0) {
+                    gameState = 'WAVE';
+                    oceanRecede = 1;
+                    sound.stopSiren();
+                    sound.startWaveRumble();
+                    document.getElementById('warning-banner').textContent = '🌊 TSUNAMI DATANG! BERTAHAN DI TEMPAT TINGGI!';
+                }
+            }
+
+            // Phase 3: Tsunami Wave Chase
+            if (gameState === 'WAVE') {
+                waveX += waveSpeed * dt;
+                screenShake = 0; // Berhentikan getaran gempa ketika tsunami sudah berjalan
+                if (use3D) waveMesh.visible = true;
+
+                if (!player.inWater && player.x < waveX && player.x > waveX - 22) {
+                    if (player.y < waveHeight - 0.25) {
+                        player.inWater = true;
+                        sound.stopSiren();
+                        sound.stopWaveRumble();
+                        sound.playHit();
+                        lives--;
+                        updateHUD();
+                        setTimeout(() => {
+                            document.getElementById('warning-banner').classList.add('hidden');
+                            document.getElementById('safe-indicator').classList.add('hidden');
+                            if (lives <= 0) {
+                                gameState = 'GAME_OVER';
+                                savePlayerToHistory(playerProfile, currentLevelIndex + 1, score, 'Game Over');
+                                document.getElementById('go-profile-summary').textContent = `👤 ${playerProfile.name} • ${playerProfile.ageGroup} • ${playerProfile.gender}`;
+                                document.getElementById('go-level').textContent = `${currentLevelIndex + 1}/5`;
+                                document.getElementById('go-score').textContent = score;
+                                document.getElementById('gameover-screen').classList.remove('hidden');
+                            } else {
+                                gameState = 'HIT';
+                                document.getElementById('retry-screen').classList.remove('hidden');
+                            }
+                        }, 650);
+                    }
+                }
+
+                if (!player.inWater && waveX > safeZone.x + safeZone.w + 9) {
+                    sound.stopSiren();
+                    sound.stopWaveRumble();
+                    player.tired = true;
+                    score += 200 + (lives * 100);
+                    updateHUD();
+                    document.getElementById('warning-banner').classList.add('hidden');
+                    document.getElementById('safe-indicator').classList.add('hidden');
+
+                    if (currentLevelIndex === LEVELS.length - 1) {
+                        gameState = 'VICTORY';
+                        savePlayerToHistory(playerProfile, 5, score, 'Menang');
+                        sound.playVictory();
+                        spawn2DConfetti();
+                        if (use3D) {
+                            worldGroup.visible = false;
+                            waveMesh.visible = false;
+                            aftermathGroup.visible = true;
+                            confettiGroup.visible = true;
+                        }
+                        document.getElementById('vic-title').textContent = `🏆 SELAMAT, ${playerProfile.name.toUpperCase()}!`;
+                        document.getElementById('vic-profile-summary').textContent = `👤 ${playerProfile.name} • ${playerProfile.ageGroup} • ${playerProfile.gender}`;
+                        document.getElementById('vic-score').textContent = score;
+                        document.getElementById('vic-lives').textContent = '❤️'.repeat(lives);
+                        document.getElementById('victory-screen').classList.remove('hidden');
+                    } else {
+                        gameState = 'LEVEL_CLEAR';
+                        sound.playWinLevel();
+                        document.getElementById('lc-subtitle').textContent = `Level ${currentLevelIndex + 1} (${LEVELS[currentLevelIndex].name}) Selesai!`;
+                        document.getElementById('lc-tip').textContent = LEVELS[currentLevelIndex].tip;
+                        document.getElementById('levelclear-screen').classList.remove('hidden');
+                    }
+                }
+            }
+        }
+
+        function render3D(dt) {
+            // Animate ocean waves & efek air laut surut ke kiri saat peringatan
+            const pos = oceanGeo.attributes.position;
+            const waveAmp = gameState === 'PLAYING' ? Math.max(0.15, 1 - oceanRecede) : 1;
+            for (let i = 0; i < pos.count; i++) {
+                const vx = pos.getX(i);
+                const vz = pos.getZ(i);
+                pos.setY(i, (Math.sin(vx * 0.25 + animTime * 2.2) * 0.35 + Math.cos(vz * 0.3 + animTime * 1.6) * 0.2) * waveAmp);
+            }
+            pos.needsUpdate = true;
+
+            if (oceanMesh) {
+                if (gameState === 'MENU' || gameState === 'CALM') {
+                    oceanMesh.visible = true;
+                    oceanMesh.position.x = 28;
+                    oceanMesh.position.y = 0.25;
+                    oceanMesh.scale.x = 1;
+                } else if (gameState === 'PLAYING') {
+                    // Geser air laut ke kiri dan menyempit/menurun sampai menghilang
+                    const ease = oceanRecede * oceanRecede * (3 - 2 * oceanRecede);
+                    oceanMesh.position.x = 28 - ease * 115;
+                    oceanMesh.position.y = 0.25 - ease * 1.4;
+                    oceanMesh.scale.x = Math.max(0.01, 1 - ease * 0.65);
+                    oceanMesh.visible = oceanRecede < 0.96;
+                } else if (gameState === 'WAVE') {
+                    oceanMesh.visible = false;
+                }
+            }
+
+            // Sky darkening on danger
+            const isDanger = gameState === 'PLAYING' || gameState === 'WAVE';
+            scene.background.setHex(gameState === 'VICTORY' ? 0x64748b : (isDanger ? 0x3b82a6 : 0x5dade2));
+
+            // Player 3D animation
+            playerRig.group.position.set(player.x, player.y, 0);
+            playerRig.group.rotation.y = player.facing > 0 ? 0 : Math.PI;
+            if (player.tired) {
+                const pant = Math.sin(animTime * 8) * 0.08;
+                playerRig.torso.rotation.z = -0.35 + pant;
+                playerRig.head.position.y = 1.5 + pant * 0.5;
+                playerRig.legL.rotation.z = 0;
+                playerRig.legR.rotation.z = 0;
+            } else if (player.inWater) {
+                playerRig.torso.rotation.z = Math.sin(animTime * 10) * 0.7;
+            } else {
+                playerRig.torso.rotation.z = 0;
+                const swing = player.grounded ? Math.sin(player.walkCycle) * 0.65 : 0.7;
+                playerRig.legL.rotation.z = swing;
+                playerRig.legR.rotation.z = -swing;
+                playerRig.armL.rotation.z = -swing;
+                playerRig.armR.rotation.z = swing;
+            }
+
+            if (waveMesh.visible) {
+                waveMesh.position.set(waveX, 0, 0);
+                waveMesh.scale.y = waveHeight;
+            }
+
+            if (confettiGroup.visible) {
+                confettiGroup.children.forEach(c => {
+                    c.position.y -= c.userData.vy * dt;
+                    c.rotation.x += c.userData.rot * dt;
+                    c.rotation.y += c.userData.rot * dt;
+                    if (c.position.y < -1) c.position.y = 14;
+                });
+            }
+
+            if (gameState === 'MENU') {
+                const sway = Math.sin(animTime * 0.45) * 3.5;
+                const isPortrait = camera.aspect < 1;
+                const camZ = isPortrait ? 32 : 18.5;
+                camera.position.set(10 + sway, isPortrait ? 7.8 : 6.2, camZ);
+                camera.lookAt(12, 2.2, 0);
+                playerRig.group.position.set(6, 0, 0);
+                playerRig.group.rotation.y = 0;
+            } else if (gameState === 'VICTORY') {
+                const isPortrait = camera.aspect < 1;
+                camera.position.set(10, isPortrait ? 6.4 : 4.8, isPortrait ? 24 : 13.5);
+                camera.lookAt(10, 1.5, 0);
+                playerRig.group.position.set(4.5, 0, 0.5);
+                confettiGroup.position.x = 0;
+            } else {
+                const isPortrait = camera.aspect < 1;
+                const zoomZ = isPortrait ? Math.min(46, Math.max(26, 20 / Math.max(0.45, camera.aspect))) : 18;
+                // Kamera mengikuti tinggi pemain di mobile maupun PC agar tidak mentok atas & tidak tertutup HUD
+                const targetLookY = isPortrait ? Math.max(3.8, player.y + 3.0) : Math.max(3.2, player.y + 2.4);
+                const camY = isPortrait ? targetLookY + 2.8 : targetLookY + 3.0;
+                camera.position.set(cameraX + screenShake, camY + screenShake * 0.4, zoomZ);
+                camera.lookAt(cameraX, targetLookY, 0);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function render2DFallback(dt) {
+            // Ocean strip (tenang di awal, surut ke kiri saat peringatan hingga hilang)
+            if (gameState !== 'WAVE' && oceanRecede < 0.98) {
+                const ease = (gameState === 'PLAYING') ? (oceanRecede * oceanRecede * (3 - 2 * oceanRecede)) : 0;
+                const oceanW = W * (1 - ease);
+                fbCtx.fillStyle = '#0369a1';
+                fbCtx.fillRect(0, gY - 42 + ease * 24, oceanW, Math.max(0, 42 - ease * 24));
+            }
+            fbCtx.fillStyle = '#facc15';
+            fbCtx.fillRect(0, gY, W, 16);
+            fbCtx.fillStyle = '#1e293b';
+            fbCtx.fillRect(0, gY + 16, W, H - gY);
+
+            const camPx = (gameState === 'MENU' ? 4 : cameraX) * scale - W * 0.35;
+            platforms.forEach(p => {
+                const px = p.x * scale - camPx;
+                const pw = p.w * scale;
+                const ph = p.h * scale;
+                if (p.type === 'crate') {
+                    // Traffic cone oranye di mode 2D fallback
+                    fbCtx.fillStyle = '#f94d14';
+                    fbCtx.fillRect(px + pw * 0.1, gY - ph * 0.12, pw * 0.8, ph * 0.12);
+                    fbCtx.fillStyle = '#ff5a1f';
+                    fbCtx.beginPath();
+                    fbCtx.moveTo(px + pw * 0.22, gY - ph * 0.12);
+                    fbCtx.lineTo(px + pw * 0.42, gY - ph);
+                    fbCtx.lineTo(px + pw * 0.58, gY - ph);
+                    fbCtx.lineTo(px + pw * 0.78, gY - ph * 0.12);
+                    fbCtx.closePath();
+                    fbCtx.fill();
+                } else {
+                    fbCtx.fillStyle = p.safe ? '#10b981' : (p.type === 'car' ? '#ef4444' : '#64748b');
+                    fbCtx.fillRect(px, gY - ph, pw, ph);
+                }
+            });
+
+            // Player
+            const plx = (gameState === 'MENU' ? 6 : player.x) * scale - camPx;
+            const ply = gY - player.y * scale - 44;
+            const isFemale = playerProfile.gender === 'Perempuan';
+            fbCtx.fillStyle = isFemale ? '#84cc16' : '#60a5fa';
+            fbCtx.fillRect(plx - 10, ply, 20, 26);
+            fbCtx.fillStyle = isFemale ? '#f97316' : '#3b6ea5';
+            fbCtx.fillRect(plx - 10, ply + 26, 20, isFemale ? 10 : 18);
+            if (isFemale) {
+                fbCtx.fillStyle = '#fde2c8';
+                fbCtx.fillRect(plx - 8, ply + 36, 16, 8);
+            }
+            fbCtx.fillStyle = '#fde2c8';
+            fbCtx.beginPath();
+            fbCtx.arc(plx, ply - 10, 10, 0, Math.PI * 2);
+            fbCtx.fill();
+            fbCtx.fillStyle = '#4a3525';
+            fbCtx.beginPath();
+            fbCtx.arc(plx, ply - 14, 10, Math.PI, 0);
+            fbCtx.fill();
+            if (isFemale) {
+                fbCtx.beginPath();
+                fbCtx.arc(plx - 8, ply - 22, 5, 0, Math.PI * 2);
+                fbCtx.fill();
+                fbCtx.fillStyle = '#ef4444';
+                fbCtx.fillRect(plx - 12, ply - 19, 8, 3);
+            }
+
+            if (gameState === 'WAVE') {
+                const wx = waveX * scale - camPx;
+                fbCtx.fillStyle = 'rgba(2,132,199,0.85)';
+                fbCtx.fillRect(wx - 500, gY - waveHeight * scale, 500, waveHeight * scale + 20);
+            }
+
+            if (gameState === 'VICTORY') {
+                confetti2D.forEach(c => {
+                    c.y += c.vy * dt;
+                    if (c.y > H) c.y = -10;
+                    fbCtx.fillStyle = c.color;
+                    fbCtx.fillRect(c.x, c.y, 8, 6);
+                });
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            platforms = LEVELS[0].build();
+            safeZone = platforms[platforms.length - 1];
+            init3D();
+            resizeAll();
+            requestAnimationFrame(animate);
+        });
+    </script>
+
+    <!-- Koneksi Database Online (Real-time Daftar Pemain) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, updateDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+
+        async function initOnlineDB() {
+            if (!firebaseConfig) return;
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
+                if (!currentUser) return;
+
+                const playersCol = collection(db, 'artifacts', appId, 'public', 'data', 'players');
+                onSnapshot(playersCol, (snapshot) => {
+                    const list = [];
+                    snapshot.forEach(d => {
+                        list.push({ id: d.id, ...d.data() });
+                    });
+                    // Urutkan terbaru di paling atas
+                    list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+                    onlinePlayers = list;
+                    renderPlayerHistory();
+                }, (err) => {
+                    console.error('Gagal membaca daftar pemain online:', err);
+                });
+            } catch (err) {
+                console.error('Inisialisasi database online gagal:', err);
+            }
+        }
+
+        window.saveOnlinePlayer = async function(profile, levelReached, finalScore, status, feedback = '') {
+            if (!db || !currentUser) return;
+            try {
+                const now = new Date();
+                const timeStr = now.toLocaleDateString('id-ID', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric'
+                }) + ' ' + now.toLocaleTimeString('id-ID', {
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+
+                const payload = {
+                    name: profile.name || 'Pemain',
+                    ageGroup: profile.ageGroup || '-',
+                    gender: profile.gender || '-',
+                    level: levelReached || 1,
+                    score: finalScore || 0,
+                    status: status || 'Mulai Bermain',
+                    feedback: feedback || '',
+                    time: timeStr,
+                    createdAt: Date.now(),
+                    uid: currentUser.uid
+                };
+
+                const playersCol = collection(db, 'artifacts', appId, 'public', 'data', 'players');
+                if (status === 'Mulai Bermain' || !currentOnlineDocId) {
+                    const docRef = await addDoc(playersCol, payload);
+                    currentOnlineDocId = docRef.id;
+                } else {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'players', currentOnlineDocId);
+                    await updateDoc(docRef, {
+                        level: levelReached,
+                        score: finalScore,
+                        status: status,
+                        time: timeStr
+                    });
+                }
+            } catch (err) {
+                console.error('Gagal menyimpan data pemain online:', err);
+            }
+        };
+
+        window.updateOnlineFeedback = async function(feedbackText) {
+            if (!db || !currentUser || !currentOnlineDocId) return;
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'players', currentOnlineDocId);
+                await updateDoc(docRef, {
+                    feedback: feedbackText
+                });
+            } catch (err) {
+                console.error('Gagal memperbarui masukan pemain:', err);
+            }
+        };
+
+        initOnlineDB();
+    </script>
+</body>
+</html>
